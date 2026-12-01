@@ -382,6 +382,8 @@
           {% csrf_token %}
 
           <input type="hidden" name="payload_json" id="payload_json">
+          <input type="hidden" name="version_importacion" value="{{ version_importacion }}">
+          <input type="hidden" name="accion" id="accion_importacion" value="confirmar">
 
           <div class="tablewrap rounded-4 border">
 
@@ -515,7 +517,7 @@
 
                         <input class="form-control form-control-sm inputflat text-center cantidadTotal" data-k="cantidad"
 
-                               type="number" min="1" required value="{{ r.cantidad|default_if_none:'' }}">
+                               type="number" min="1" max="32767" step="1" required value="{{ r.cantidad|default_if_none:'' }}">
 
                       </td>
 
@@ -523,7 +525,7 @@
 
                         <input class="form-control form-control-sm inputflat text-center cantidadMala" data-k="cantidad_mala"
 
-                               type="number" min="0" required value="{{ r.cantidad_mala|default_if_none:'' }}">
+                               type="number" min="0" max="32767" step="1" required value="{{ r.cantidad_mala|default_if_none:'' }}">
 
                       </td>
 
@@ -531,7 +533,7 @@
 
                         <input class="form-control form-control-sm inputflat text-center cantidadPendiente" data-k="cantidad_pendiente"
 
-                               type="number" min="0" required value="{{ r.cantidad_pendiente|default_if_none:'' }}">
+                               type="number" min="0" max="32767" step="1" required value="{{ r.cantidad_pendiente|default_if_none:'' }}">
 
                       </td>
 
@@ -539,7 +541,7 @@
 
                         <input class="form-control form-control-sm inputflat text-center minimoOperativo" data-k="minimo_operativo"
 
-                               type="number" min="1" required value="{{ r.minimo_operativo|default_if_none:'' }}">
+                               type="number" min="1" max="32767" step="1" required value="{{ r.minimo_operativo|default_if_none:'' }}">
 
                       </td>
 
@@ -613,7 +615,8 @@
 
               </a>
 
-              <button type="button" id="btnGuardar" class="btn pvsa-btn px-4">
+              <button type="button" id="btnPrevisualizar" class="btn btn-outline-secondary">Volver a previsualizar</button>
+              <button type="button" id="btnGuardar" class="btn pvsa-btn px-4" {% if not version_importacion %}disabled{% endif %}>
 
                 <span class="btnLabel">Importar {{ payload.objetos_lugar|length }} filas</span>
 
@@ -1182,6 +1185,6 @@
 </style>
 
 <script src="{% static 'p_w_pvsa/js/excel_archivo.js' %}"></script>
-<script src="{% static 'p_w_pvsa/js/excel_previsualizacion.js' %}"></script>
+<script src="{% static 'p_w_pvsa/js/excel_previsualizacion.js' %}?v=20261130-etapa4-1"></script>
 
 {% endblock %}

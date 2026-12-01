@@ -87,7 +87,7 @@
 
         <div class="col-12 col-md-6">
           <div class="info-box h-100">
-            <div class="small text-muted">{% if es_historial_jefe %}Lugar actual{% else %}Lugar{% endif %}</div>
+            <div class="small text-muted">Lugar actual</div>
             <div class="fw-bold">
               {{ historico.objeto_del_lugar.lugar.nombre_del_lugar }}
             </div>
@@ -97,9 +97,8 @@
               · {{ historico.objeto_del_lugar.lugar.piso.ubicacion.ubicacion }}
               · Piso {{ historico.objeto_del_lugar.lugar.piso.piso }}
             </div>
-            {% if es_historial_jefe %}
-              <div class="small mt-2">Lugar al registrar el cambio: {{ historico.lugar_origen_nombre }}</div>
-            {% endif %}
+            <div class="small text-muted mt-3">Origen al registrar el cambio</div>
+            <div class="fw-semibold">{{ historico.identidad_lugar_origen }}</div>
           </div>
         </div>
 

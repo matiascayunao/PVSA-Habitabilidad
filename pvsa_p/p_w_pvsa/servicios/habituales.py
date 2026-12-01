@@ -107,7 +107,7 @@ def sugerencias_habituales(tipo_lugar):
             objeto = variante.objeto
             categoria = objeto.objeto_categoria
             resultado.append({"categoria_id": categoria.pk, "objeto_id": objeto.pk,
-                "tipo_objeto_id": variante.pk,
+                "tipo_objeto_id": variante.pk, "importancia": relacion.importancia,
                 "label": f"{categoria.nombre_de_categoria} - {variante}"})
         return resultado
     catalogo = TIPICOS_POR_TIPO_LUGAR.get(tipo_lugar.tipo_de_lugar, {})

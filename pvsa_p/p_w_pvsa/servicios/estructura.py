@@ -1,3 +1,4 @@
+from ..normalizacion import clave_nombre
 from django.core.exceptions import ValidationError
 from django.db import IntegrityError, OperationalError, transaction
 from .habituales import materializar_sugerencia, resolver_sugerencia
@@ -70,7 +71,7 @@ def crear_estructura_con_inventario(cd, filas):
             categoria = row.get('categoria_existente')
             if not categoria:
                 nombre_categoria = (row.get('categoria_nueva') or '').strip()
-                clave_categoria = _clave_estructura(nombre_categoria)
+                clave_categoria = clave_nombre(nombre_categoria)
                 categoria = categorias_creadas.get(clave_categoria)
                 if categoria is None:
                     categoria = CategoriaObjeto.objects.create(nombre_de_categoria=nombre_categoria)
@@ -78,7 +79,7 @@ def crear_estructura_con_inventario(cd, filas):
             objeto = row.get('objeto_existente')
             if not objeto:
                 nombre_objeto = (row.get('objeto_nuevo') or '').strip()
-                clave_objeto = _clave_estructura(nombre_objeto)
+                clave_objeto = clave_nombre(nombre_objeto)
                 objeto = objetos_creados.get(clave_objeto)
                 if objeto is None:
                     objeto = Objeto.objects.create(nombre_del_objeto=nombre_objeto, objeto_categoria=categoria)

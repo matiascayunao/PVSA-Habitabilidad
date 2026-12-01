@@ -1,0 +1,30 @@
+{% load static %}
+<noscript><style>[data-pvsa-form] .collapse { display: block; }</style></noscript>
+{% if form.errors or objetos_formset.total_error_count %}
+  <div class="alert alert-danger rounded-4" data-pvsa-errors tabindex="-1" role="alert" aria-labelledby="pvsa-errores-titulo">
+    <h2 class="h6 fw-bold" id="pvsa-errores-titulo">No se guardaron los cambios.</h2>
+    <p class="mb-2" data-pvsa-error-help>Revisa los campos y las filas indicados.</p>
+    <ul class="mb-0">
+      {% for field in form.visible_fields %}{% if field.errors %}
+        <li><a class="alert-link" href="#{{ field.id_for_label }}" data-pvsa-error-target="{{ field.id_for_label }}">{{ field.label }}</a></li>
+      {% endif %}{% endfor %}
+      {% if form.non_field_errors %}<li>Revisa los errores generales que aparecen a continuación.</li>{% endif %}
+      {% for fila in objetos_formset %}
+        {% for field in fila.visible_fields %}{% if field.errors %}
+          <li><a class="alert-link" href="#{{ field.id_for_label }}" data-pvsa-error-target="{{ field.id_for_label }}">Objeto {{ forloop.parentloop.counter }}: {{ field.label }}</a></li>
+        {% endif %}{% endfor %}
+        {% if fila.non_field_errors or fila.sugerencia_habitual.errors %}
+          <li><a class="alert-link" href="#obj-{{ forloop.counter0 }}-errores" data-pvsa-error-target="obj-{{ forloop.counter0 }}-errores">Objeto {{ forloop.counter }}: revisa la fila.</a></li>
+        {% endif %}
+      {% endfor %}
+      {% if objetos_formset.non_form_errors %}<li>Revisa los errores generales del inventario.</li>{% endif %}
+    </ul>
+  </div>
+{% endif %}
+<style>
+  [data-pvsa-form] [data-pvsa-errors]:focus,
+  [data-pvsa-form] [data-pvsa-general-error]:focus { outline: 3px solid #842029; outline-offset: 3px; }
+  [data-pvsa-form] input, [data-pvsa-form] select, [data-pvsa-form] textarea,
+  [data-pvsa-form] [data-pvsa-errors], [data-pvsa-form] .objeto-form { scroll-margin-top: 6rem; scroll-margin-bottom: 8rem; }
+</style>
+<script defer src="{% static 'p_w_pvsa/js/formularios_estado.js' %}?v=20261201-r17-3"></script>

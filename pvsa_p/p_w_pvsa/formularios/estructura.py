@@ -1,6 +1,11 @@
+from ..normalizacion import ClaveNombre, clave_nombre, nombres_equivalentes
 from django import forms
+from django.core.exceptions import ValidationError
+from .cantidades import CantidadField
+from ..validaciones import MAX_CANTIDAD
 from django.forms import ModelForm, formset_factory
 from ..servicios.habituales import resolver_sugerencia
+from ..servicios.identificadores import entero_identificador
 from ..models import Sector, Ubicacion, Piso, TipoLugar, Lugar, CategoriaObjeto, Objeto, TipoObjeto, ObjetoLugar
 
 
@@ -28,7 +33,7 @@ class CrearSector(ModelForm):
         if not nombre:
             return nombre
 
-        if Sector.objects.filter(sector__iexact=nombre).exists():
+        if Sector.objects.alias(_pvsa_nombre=ClaveNombre('sector')).filter(_pvsa_nombre=clave_nombre(nombre)).exists():
             raise forms.ValidationError(
                 "Ya existe un sector con este nombre."
             )
@@ -127,7 +132,7 @@ class EditarSector(ModelForm):
 
         existe = (
             Sector.objects
-            .filter(sector__iexact=nombre)
+            .alias(_pvsa_nombre=ClaveNombre('sector')).filter(_pvsa_nombre=clave_nombre(nombre))
             .exclude(pk=self.instance.pk)
             .exists()
         )
@@ -326,31 +331,37 @@ class EstructuraCompletaForm(forms.Form):
         if not data:
             return
 
-        sector_id = (data.get("sector_existente") or "").strip()
-        ubicacion_id = (data.get("ubicacion_existente") or "").strip()
-        piso_id = (data.get("piso_existente") or "").strip()
-        tipo_lugar_id = (data.get("tipo_lugar_existente") or "").strip()
+        def identificador(nombre):
+            try:
+                return entero_identificador(data.get(nombre))
+            except (ValueError, TypeError):
+                return None
 
-        if sector_id.isdigit():
+        sector_id = identificador("sector_existente")
+        ubicacion_id = identificador("ubicacion_existente")
+        piso_id = identificador("piso_existente")
+        tipo_lugar_id = identificador("tipo_lugar_existente")
+
+        if sector_id is not None:
             self.fields["ubicacion_existente"].queryset = (
                 Ubicacion.objects
-                .filter(sector_id=int(sector_id))
+                .filter(sector_id=sector_id)
                 .order_by("ubicacion")
             )
 
-        if ubicacion_id.isdigit():
+        if ubicacion_id is not None:
             self.fields["piso_existente"].queryset = (
                 Piso.objects
-                .filter(ubicacion_id=int(ubicacion_id))
+                .filter(ubicacion_id=ubicacion_id)
                 .order_by("piso")
             )
 
-        if piso_id.isdigit() and tipo_lugar_id.isdigit():
+        if piso_id is not None and tipo_lugar_id is not None:
             self.fields["lugar_existente"].queryset = (
                 Lugar.objects
                 .filter(
-                    piso_id=int(piso_id),
-                    lugar_tipo_lugar_id=int(tipo_lugar_id),
+                    piso_id=piso_id,
+                    lugar_tipo_lugar_id=tipo_lugar_id,
                 )
                 .order_by("nombre_del_lugar")
             )
@@ -391,9 +402,7 @@ class EstructuraCompletaForm(forms.Form):
                 )
 
         sector_nuevo = cleaned.get("sector_nuevo")
-        if sector_nuevo and Sector.objects.filter(
-            sector__iexact=sector_nuevo
-        ).exists():
+        if sector_nuevo and Sector.objects.alias(_pvsa_nombre=ClaveNombre('sector')).filter(_pvsa_nombre=clave_nombre(sector_nuevo)).exists():
             self.add_error(
                 "sector_nuevo",
                 "Ya existe un sector con este nombre. Selecciónalo como existente.",
@@ -428,9 +437,7 @@ class EstructuraCompletaForm(forms.Form):
                 )
 
         tipo_lugar_nuevo = cleaned.get("tipo_lugar_nuevo")
-        if tipo_lugar_nuevo and TipoLugar.objects.filter(
-            tipo_de_lugar__iexact=tipo_lugar_nuevo
-        ).exists():
+        if tipo_lugar_nuevo and TipoLugar.objects.alias(_pvsa_nombre=ClaveNombre('tipo_de_lugar')).filter(_pvsa_nombre=clave_nombre(tipo_lugar_nuevo)).exists():
             self.add_error(
                 "tipo_lugar_nuevo",
                 "Ya existe un tipo de lugar con este nombre. Selecciónalo como existente.",
@@ -573,8 +580,8 @@ class ObjetoLugarFilaForm(forms.Form):
         ),
     )
 
-    cantidad = forms.IntegerField(
-        max_value=32767,
+    cantidad = CantidadField(
+        max_value=MAX_CANTIDAD,
         label="Cantidad total",
         min_value=1,
         required=False,
@@ -608,8 +615,8 @@ class ObjetoLugarFilaForm(forms.Form):
         initial=1,
         widget=forms.Select(attrs={"class": "form-select form-select-sm"}),
     )
-    cantidad_mala = forms.IntegerField(
-        max_value=32767,
+    cantidad_mala = CantidadField(
+        max_value=MAX_CANTIDAD,
         label="Con falla",
         min_value=0,
         required=False,
@@ -618,8 +625,8 @@ class ObjetoLugarFilaForm(forms.Form):
             attrs={"class": "form-control form-control-sm"}
         ),
     )
-    cantidad_pendiente = forms.IntegerField(
-        max_value=32767,
+    cantidad_pendiente = CantidadField(
+        max_value=MAX_CANTIDAD,
         label="Por revisar",
         min_value=0,
         required=False,
@@ -628,8 +635,8 @@ class ObjetoLugarFilaForm(forms.Form):
             attrs={"class": "form-control form-control-sm"}
         ),
     )
-    minimo_operativo = forms.IntegerField(
-        max_value=32767,
+    minimo_operativo = CantidadField(
+        max_value=MAX_CANTIDAD,
         label="Mínimo operativo",
         min_value=1,
         required=False,
@@ -659,7 +666,11 @@ class ObjetoLugarFilaForm(forms.Form):
             "detalle",
         ]
 
-        if not any(
+        cantidades_indicadas = any(
+            nombre in cleaned and cleaned[nombre] not in (None, self.fields[nombre].initial)
+            for nombre in ("cantidad_mala", "cantidad_pendiente", "minimo_operativo", "importancia")
+        )
+        if not cantidades_indicadas and not any(
             cleaned.get(field) not in (None, "", 0)
             for field in fields_to_check
         ):
@@ -690,9 +701,7 @@ class ObjetoLugarFilaForm(forms.Form):
                 "Selecciona una categoría existente o crea una nueva.",
             )
 
-        if categoria_nueva and CategoriaObjeto.objects.filter(
-            nombre_de_categoria__iexact=categoria_nueva
-        ).exists():
+        if categoria_nueva and CategoriaObjeto.objects.alias(_pvsa_nombre=ClaveNombre('nombre_de_categoria')).filter(_pvsa_nombre=clave_nombre(categoria_nueva)).exists():
             self.add_error(
                 "categoria_nueva",
                 "Esta categoría ya existe. Selecciónala como existente.",
@@ -709,9 +718,7 @@ class ObjetoLugarFilaForm(forms.Form):
                 "Selecciona un objeto existente o crea uno nuevo.",
             )
 
-        if objeto_nuevo and Objeto.objects.filter(
-            nombre_del_objeto__iexact=objeto_nuevo
-        ).exists():
+        if objeto_nuevo and Objeto.objects.alias(_pvsa_nombre=ClaveNombre('nombre_del_objeto')).filter(_pvsa_nombre=clave_nombre(objeto_nuevo)).exists():
             self.add_error(
                 "objeto_nuevo",
                 "Este objeto ya existe. Selecciónalo como existente.",
@@ -789,6 +796,9 @@ class ObjetoLugarFilaForm(forms.Form):
         cantidad_pendiente = cleaned.get("cantidad_pendiente") or 0
         minimo_operativo = cleaned.get("minimo_operativo") or 1
 
+        if any(campo in self.errors for campo in ("cantidad", "cantidad_mala", "cantidad_pendiente", "minimo_operativo")):
+            return cleaned
+
         if cantidad in (None, ""):
             self.add_error(
                 "cantidad",
@@ -796,14 +806,14 @@ class ObjetoLugarFilaForm(forms.Form):
             )
         else:
             if cantidad_mala + cantidad_pendiente > cantidad:
-                raise forms.ValidationError(
-                    "La suma de unidades con falla y por revisar no puede superar la cantidad total."
-                )
+                self.add_error(None, ValidationError(
+                    "La suma de unidades con falla y por revisar no puede superar la cantidad total.", code="cantidad_suma"
+                ))
 
             if minimo_operativo > cantidad:
                 self.add_error(
                     "minimo_operativo",
-                    "El mínimo operativo no puede ser mayor que la cantidad total.",
+                    ValidationError("El mínimo operativo no puede ser mayor que la cantidad total.", code="cantidad_minimo"),
                 )
 
         cleaned["importancia"] = cleaned.get("importancia") or 1

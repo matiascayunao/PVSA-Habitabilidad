@@ -1,3 +1,4 @@
+from ..normalizacion import ClaveNombre, clave_nombre, nombres_equivalentes
 from django.core.exceptions import ValidationError
 from django.db import IntegrityError, transaction
 from ..modelos.estructura import ClaveNormalizada, clave_normalizada
@@ -9,6 +10,8 @@ from .identificadores import entero_identificador
 def resolver_catalogo_inventario(*, modo, objeto_existente_id, objeto_nuevo_nombre, categoria_existente_id, categoria_nueva_nombre):
     objeto = None
     categoria = None
+    if modo not in {'nuevo', 'variante'}:
+        raise ValidationError('Selecciona un elemento del catálogo o utiliza «Crear objeto o variante».', code='catalogo_seleccion')
     if modo == 'variante':
         try:
             objeto_id = entero_identificador(objeto_existente_id)
@@ -23,7 +26,7 @@ def resolver_catalogo_inventario(*, modo, objeto_existente_id, objeto_nuevo_nomb
     elif not objeto_nuevo_nombre:
         raise ValidationError('Escribe el nombre del nuevo objeto.')
     else:
-        objeto = Objeto.objects.filter(nombre_del_objeto__iexact=objeto_nuevo_nombre).first()
+        objeto = Objeto.objects.alias(_pvsa_nombre=ClaveNombre('nombre_del_objeto')).filter(_pvsa_nombre=clave_nombre(objeto_nuevo_nombre)).first()
         if not objeto:
             if categoria_existente_id:
                 try:
@@ -36,7 +39,7 @@ def resolver_catalogo_inventario(*, modo, objeto_existente_id, objeto_nuevo_nomb
                 if not categoria:
                     raise ValidationError('La categoría seleccionada ya no existe.')
             elif categoria_nueva_nombre:
-                categoria = CategoriaObjeto.objects.filter(nombre_de_categoria__iexact=categoria_nueva_nombre).first()
+                categoria = CategoriaObjeto.objects.alias(_pvsa_nombre=ClaveNombre('nombre_de_categoria')).filter(_pvsa_nombre=clave_nombre(categoria_nueva_nombre)).first()
             else:
                 raise ValidationError('Selecciona una categoría o escribe una nueva.')
     return (objeto, categoria)

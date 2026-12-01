@@ -1,10 +1,19 @@
+from ..normalizacion import ClaveNombre, clave_nombre, nombres_equivalentes
 import re
+import json
 import unicodedata
+import logging
+from zipfile import BadZipFile
+from xml.etree.ElementTree import ParseError
+from zlib import error as ZlibError
 from decimal import Decimal, InvalidOperation
 
 from django.db import transaction
+from django.core.exceptions import ValidationError
+from ..validaciones import validar_cantidad
 from ..modelos.estructura import ClaveNormalizada, clave_normalizada
 from openpyxl import load_workbook
+from openpyxl.utils.exceptions import InvalidFileException
 
 from ..models import (
     Sector,
@@ -16,6 +25,12 @@ from ..models import (
     Objeto,
     TipoObjeto,
     ObjetoLugar,
+)
+
+logger = logging.getLogger(__name__)
+MENSAJE_EXCEL_INVALIDO = (
+    'El archivo Excel no es válido o está dañado. '
+    'Comprueba que sea un archivo XLSX correcto.'
 )
 
 
@@ -94,6 +109,13 @@ def _importancia_importacion(valor, fila):
     raise ValueError(f'Fila {fila}: "Importancia" debe ser Baja, Media o Alta / Crítica.')
 
 
+def _cantidad_importacion(valor, campo, fila, minimo):
+    try:
+        return validar_cantidad(valor, minimo)
+    except ValidationError as error:
+        raise ValueError(f'Fila {fila}: "{campo}": {error.messages[0]}') from error
+
+
 def _normalizar_fila_importacion(fila_datos, numero_fila, *, permitir_estado_legado=False):
     if not isinstance(fila_datos, dict):
         raise ValueError(f'Fila {numero_fila}: formato de datos no válido.')
@@ -117,10 +139,10 @@ def _normalizar_fila_importacion(fila_datos, numero_fila, *, permitir_estado_leg
                 'Escribe 0 explícitamente si no hay unidades con falla o por revisar.'
             )
 
-    cantidad = _entero_importacion(fila_datos.get('cantidad'), 'Cantidad total', numero_fila)
-    malas = _entero_importacion(fila_datos.get('cantidad_mala'), 'Con falla', numero_fila)
-    pendientes = _entero_importacion(fila_datos.get('cantidad_pendiente'), 'Por revisar', numero_fila)
-    minimo = _entero_importacion(fila_datos.get('minimo_operativo'), 'Mínimo operativo', numero_fila)
+    cantidad = _cantidad_importacion(fila_datos.get('cantidad'), 'Cantidad total', numero_fila, 1)
+    malas = _cantidad_importacion(fila_datos.get('cantidad_mala'), 'Con falla', numero_fila, 0)
+    pendientes = _cantidad_importacion(fila_datos.get('cantidad_pendiente'), 'Por revisar', numero_fila, 0)
+    minimo = _cantidad_importacion(fila_datos.get('minimo_operativo'), 'Mínimo operativo', numero_fila, 1)
     importancia = _importancia_importacion(fila_datos.get('importancia'), numero_fila)
 
     if cantidad <= 0:
@@ -324,7 +346,7 @@ def _parse_normalizado(wb):
             'tipo_objeto': _clean_text(rec.get('tipo_objeto')),
             'marca': marca_val,
             'material': material_val,
-            'cantidad': rec.get('cantidad') if rec.get('cantidad') is not None else 0,
+            'cantidad': rec.get('cantidad'),
             '__contadores_presentes__': any(k in ('cantidad_mala', 'cantidad_pendiente') for k in header_map.values()),
             'cantidad_mala': rec.get('cantidad_mala'),
             'cantidad_pendiente': rec.get('cantidad_pendiente'),
@@ -442,7 +464,7 @@ def _parse_exportado(wb):
                         'tipo_objeto': _clean_text(tipo_val),
                         'marca': _clean_text(marca_val),
                         'material': _clean_text(material_val),
-                        'cantidad': cant_val if cant_val is not None else 0,
+                        'cantidad': cant_val,
                         '__contadores_presentes__': any(k in ('cantidad_mala', 'cantidad_pendiente') for k in header_map.values()),
                         'cantidad_mala': mala_val,
                         'cantidad_pendiente': pendiente_val,
@@ -461,14 +483,21 @@ def _parse_exportado(wb):
 
 def parse_excel(file_obj):
     file_obj.seek(0)
-    wb = load_workbook(file_obj, data_only=True)
-    rows = _parse_normalizado(wb)
-    if rows:
-        return (rows, 'normalizado')
-    rows = _parse_exportado(wb)
-    if rows:
-        return (rows, 'exportado')
-    raise ValueError('No pude reconocer el formato del Excel. Usa la plantilla de carga masiva con Sector, Ubicación, Lugar, Objeto, Cantidad total, Con falla, Por revisar, Mínimo operativo e Importancia. También se admite el Excel exportado actual de PVSA.')
+    try:
+        wb = load_workbook(file_obj, data_only=True)
+    except (BadZipFile, InvalidFileException, ParseError, KeyError, ValueError, EOFError, OSError, ZlibError) as error:
+        logger.warning('No se pudo abrir el archivo XLSX.', exc_info=True)
+        raise ValueError(MENSAJE_EXCEL_INVALIDO) from error
+    try:
+        rows = _parse_normalizado(wb)
+        if rows:
+            return (rows, 'normalizado')
+        rows = _parse_exportado(wb)
+        if rows:
+            return (rows, 'exportado')
+        raise ValueError('No pude reconocer el formato del Excel. Usa la plantilla de carga masiva con Sector, Ubicación, Lugar, Objeto, Cantidad total, Con falla, Por revisar, Mínimo operativo e Importancia. También se admite el Excel exportado actual de PVSA.')
+    finally:
+        wb.close()
 
 
 def _split_tipo(tipo_str: str):
@@ -482,42 +511,119 @@ def _split_tipo(tipo_str: str):
     return (tipo_str, '')
 
 
+def _piso_importacion(piso_raw):
+    texto = str(piso_raw if piso_raw is not None else '').strip()
+    if not texto:
+        return 0
+    match = re.fullmatch(r'(?:Piso\s*)?([+-]?\d+)', texto, flags=re.IGNORECASE)
+    if not match:
+        raise ValueError(f'Piso inválido: {texto!r}. Ingresa un entero, por ejemplo -1, 0, 2 o Piso -1.')
+    numero = int(match.group(1))
+    if not -2147483648 <= numero <= 2147483647:
+        raise ValueError('El número de piso está fuera del rango permitido.')
+    return numero
+
+
+def _atributo_importacion(valor, etiqueta):
+    texto = ' '.join((valor or '').split())
+    return '' if clave_normalizada(texto) == etiqueta else texto
+
+
+def _estado_registro(registro, campos):
+    return None if registro is None else {campo: getattr(registro, campo) for campo in ('pk', *campos)}
+
+
+def planificar_importacion(rows):
+    if not isinstance(rows, list) or not rows:
+        raise ValueError('La importación no contiene filas para guardar.')
+    filas = [_normalizar_fila_importacion(fila, indice) for indice, fila in enumerate(rows, start=1)]
+    destinos = {}
+    estados = []
+    variantes_por_objeto = {}
+    catalogos = {}
+    def buscar(modelo, campo, valor):
+        clave = (modelo, clave_nombre(valor) if modelo is not Ubicacion else valor.strip().casefold())
+        if clave not in catalogos:
+            catalogos[clave] = (modelo.objects.filter(**{campo + '__iexact': valor}) if modelo is Ubicacion else nombres_equivalentes(modelo.objects.all(), campo, valor)).first()
+        return catalogos[clave]
+    for indice, fila in enumerate(filas, start=1):
+        sector = buscar(Sector, 'sector', fila['sector'])
+        ubicacion = buscar(Ubicacion, 'ubicacion', fila['ubicacion'])
+        if ubicacion is not None and (sector is None or ubicacion.sector_id != sector.pk):
+            raise ValueError(f'Fila {indice}: la ubicación "{fila["ubicacion"]}" pertenece a otro sector.')
+        numero_piso = _piso_importacion(fila['piso'])
+        piso = Piso.objects.filter(ubicacion=ubicacion, piso=numero_piso).first() if ubicacion else None
+        tipo_lugar = buscar(TipoLugar, 'tipo_de_lugar', fila['tipo_de_lugar'])
+        lugar = Lugar.objects.annotate(_nombre=ClaveNormalizada('nombre_del_lugar')).filter(
+            piso=piso, _nombre=clave_normalizada(fila['lugar']),
+        ).first() if piso else None
+        if lugar is not None and (tipo_lugar is None or lugar.lugar_tipo_lugar_id != tipo_lugar.pk):
+            raise ValueError(f'Fila {indice}: el lugar "{fila["lugar"]}" ya existe con otro tipo de lugar.')
+        categoria = buscar(CategoriaObjeto, 'nombre_de_categoria', fila['categoria'])
+        objeto = buscar(Objeto, 'nombre_del_objeto', fila['objeto'])
+        if objeto is not None and (categoria is None or objeto.objeto_categoria_id != categoria.pk):
+            raise ValueError(f'Fila {indice}: el objeto "{fila["objeto"]}" pertenece a otra categoría.')
+        clave_objeto = objeto.pk if objeto else clave_nombre(fila['objeto'])
+        if clave_objeto not in variantes_por_objeto:
+            variantes_por_objeto[clave_objeto] = list(TipoObjeto.objects.filter(objeto=objeto)) if objeto else []
+        variantes = variantes_por_objeto[clave_objeto]
+        atributos = (clave_normalizada(fila['marca']), clave_normalizada(fila['material']))
+        equivalentes = (clave_normalizada(_atributo_importacion(fila['marca'], 'sin marca')),
+                        clave_normalizada(_atributo_importacion(fila['material'], 'sin material')))
+        candidatas = [v for v in variantes if (clave_normalizada(v.marca), clave_normalizada(v.material)) == atributos]
+        if not candidatas:
+            candidatas = [v for v in variantes if (
+                clave_normalizada(_atributo_importacion(v.marca, 'sin marca')),
+                clave_normalizada(_atributo_importacion(v.material, 'sin material')),
+            ) == equivalentes]
+        if len(candidatas) > 1:
+            raise ValueError(f'Fila {indice}: variante ambigua de "{fila["objeto"]}". Indica su marca y material exactos.')
+        variante = candidatas[0] if candidatas else None
+        fila['_variante'] = variante
+        destino_lugar = ('existente', lugar.pk) if lugar else (
+            'nuevo', ubicacion.pk if ubicacion else fila['ubicacion'].strip().casefold(),
+            numero_piso, clave_normalizada(fila['lugar']),
+        )
+        destino_variante = ('existente', variante.pk) if variante else ('nueva', clave_objeto, *equivalentes)
+        destino = json.dumps([destino_lugar, destino_variante], ensure_ascii=False, separators=(',', ':'))
+        valores = {campo: fila[campo] for campo in (
+            'cantidad', 'cantidad_mala', 'cantidad_pendiente', 'minimo_operativo', 'importancia', 'detalle',
+        )}
+        if destino in destinos:
+            anterior = destinos[destino]
+            if anterior['atributos'] != atributos or anterior['valores'] != valores:
+                raise ValueError(f'Filas de datos {anterior["fila"]} y {indice}: apuntan al mismo inventario con valores contradictorios. No se guardaron cambios.')
+        else:
+            destinos[destino] = {'fila': indice, 'atributos': atributos, 'valores': valores}
+        inventario = ObjetoLugar.objects.filter(lugar=lugar, tipo_de_objeto=variante).first() if lugar and variante else None
+        estados.append({
+            'destino': destino,
+            'sector': _estado_registro(sector, ('sector',)),
+            'ubicacion': _estado_registro(ubicacion, ('ubicacion', 'sector_id')),
+            'piso': _estado_registro(piso, ('piso', 'ubicacion_id')),
+            'tipo_lugar': _estado_registro(tipo_lugar, ('tipo_de_lugar',)),
+            'lugar': _estado_registro(lugar, ('nombre_del_lugar', 'piso_id', 'lugar_tipo_lugar_id', 'es_area_comun')),
+            'categoria': _estado_registro(categoria, ('nombre_de_categoria',)),
+            'objeto': _estado_registro(objeto, ('nombre_del_objeto', 'objeto_categoria_id')),
+            'variante': _estado_registro(variante, ('objeto_id', 'marca', 'material')),
+            'inventario': inventario.estado_edicion() if inventario else None,
+        })
+    return filas, estados
+
+
 def import_from_rows(rows):
 
     def _piso_to_int(piso_raw):
-        texto = str(piso_raw if piso_raw is not None else '').strip()
-        if not texto:
-            return 0  
-        match = re.fullmatch(r'(?:Piso\s*)?([+-]?\d+)', texto, flags=re.IGNORECASE)
-        if not match:
-            raise ValueError(
-                f'Piso inválido: {texto!r}. Ingresa un entero, por ejemplo -1, 0, 2 o Piso -1.'
-            )
-        numero = int(match.group(1))
-        if numero < -2147483648 or numero > 2147483647:
-            raise ValueError('El número de piso está fuera del rango permitido.')
-        return numero
+        return _piso_importacion(piso_raw)
 
     def key(value):
         return (value or '').strip().casefold()
 
     def normalizar_marca(value):
-        texto = ' '.join((value or '').split())
-        if clave_normalizada(texto) == 'sin marca':
-            return ''
-        return texto
+        return _atributo_importacion(value, 'sin marca')
 
     def normalizar_material(value):
-        texto = ' '.join((value or '').split())
-        if clave_normalizada(texto) == 'sin material':
-            return ''
-        return texto
-    if not isinstance(rows, list) or not rows:
-        raise ValueError('La importación no contiene filas para guardar.')
-    filas_validadas = [
-        _normalizar_fila_importacion(fila, indice)
-        for indice, fila in enumerate(rows, start=1)
-    ]
+        return _atributo_importacion(value, 'sin material')
     created_ol = 0
     updated_ol = 0
     cache_sector = {}
@@ -529,38 +635,7 @@ def import_from_rows(rows):
     cache_objeto = {}
     cache_variante = {}
     with transaction.atomic():
-        variantes_por_objeto = {}
-        destinos = {}
-        for indice, fila in enumerate(filas_validadas, start=1):
-            objeto_key = key(fila['objeto'])
-            if objeto_key not in variantes_por_objeto:
-                existente = Objeto.objects.filter(nombre_del_objeto__iexact=fila['objeto']).first()
-                variantes_por_objeto[objeto_key] = list(TipoObjeto.objects.filter(objeto=existente)) if existente else []
-            variantes = variantes_por_objeto[objeto_key]
-            atributos = (clave_normalizada(fila['marca']), clave_normalizada(fila['material']))
-            equivalentes = (
-                clave_normalizada(normalizar_marca(fila['marca'])),
-                clave_normalizada(normalizar_material(fila['material'])),
-            )
-            candidatas = [variante for variante in variantes if (
-                clave_normalizada(variante.marca), clave_normalizada(variante.material)
-            ) == atributos]
-            if not candidatas:
-                candidatas = [variante for variante in variantes if (
-                    clave_normalizada(normalizar_marca(variante.marca)),
-                    clave_normalizada(normalizar_material(variante.material)),
-                ) == equivalentes]
-            if len(candidatas) > 1:
-                raise ValueError(f'Fila {indice}: variante ambigua de "{fila["objeto"]}". Indica su marca y material exactos.')
-            fila['_variante'] = candidatas[0] if candidatas else None
-            destino = (
-                key(fila['sector']), key(fila['ubicacion']), _piso_to_int(fila['piso']),
-                clave_normalizada(fila['lugar']), objeto_key,
-                ('existente', candidatas[0].pk) if candidatas else ('nueva', *equivalentes),
-            )
-            if destino in destinos and destinos[destino] != atributos:
-                raise ValueError(f'Fila {indice}: varias representaciones apuntan al mismo inventario. La importación es ambigua.')
-            destinos[destino] = atributos
+        filas_validadas, _ = planificar_importacion(rows)
 
         for r in filas_validadas:
             ubicacion = r['ubicacion']
@@ -580,11 +655,11 @@ def import_from_rows(rows):
             minimo_operativo = r['minimo_operativo']
             importancia = r['importancia']
             estado = r['estado']
-            sector_key = key(sector)
+            sector_key = clave_nombre(sector)
             if sector_key in cache_sector:
                 sector_obj = cache_sector[sector_key]
             else:
-                sector_obj = Sector.objects.filter(sector__iexact=sector).first()
+                sector_obj = Sector.objects.alias(_pvsa_nombre=ClaveNombre('sector')).filter(_pvsa_nombre=clave_nombre(sector)).first()
                 if not sector_obj:
                     sector_obj = Sector.objects.create(sector=sector)
                 cache_sector[sector_key] = sector_obj
@@ -608,11 +683,11 @@ def import_from_rows(rows):
                 if not piso_obj:
                     piso_obj = Piso.objects.create(piso=piso_int, ubicacion=ubicacion_obj)
                 cache_piso[piso_key] = piso_obj
-            tipo_lugar_key = key(tipo_de_lugar)
+            tipo_lugar_key = clave_nombre(tipo_de_lugar)
             if tipo_lugar_key in cache_tipo_lugar:
                 tipo_lugar_obj = cache_tipo_lugar[tipo_lugar_key]
             else:
-                tipo_lugar_obj = TipoLugar.objects.filter(tipo_de_lugar__iexact=tipo_de_lugar).first()
+                tipo_lugar_obj = TipoLugar.objects.alias(_pvsa_nombre=ClaveNombre('tipo_de_lugar')).filter(_pvsa_nombre=clave_nombre(tipo_de_lugar)).first()
                 if not tipo_lugar_obj:
                     tipo_lugar_obj = TipoLugar.objects.create(tipo_de_lugar=tipo_de_lugar)
                 cache_tipo_lugar[tipo_lugar_key] = tipo_lugar_obj
@@ -629,19 +704,19 @@ def import_from_rows(rows):
             
             if lugar_obj.lugar_tipo_lugar_id != tipo_lugar_obj.id:
                 raise ValueError(f'El lugar "{lugar}" ya existe en Piso {piso_obj.piso} como tipo "{lugar_obj.lugar_tipo_lugar.tipo_de_lugar}".')
-            categoria_key = key(categoria)
+            categoria_key = clave_nombre(categoria)
             if categoria_key in cache_categoria:
                 categoria_obj = cache_categoria[categoria_key]
             else:
-                categoria_obj = CategoriaObjeto.objects.filter(nombre_de_categoria__iexact=categoria).first()
+                categoria_obj = CategoriaObjeto.objects.alias(_pvsa_nombre=ClaveNombre('nombre_de_categoria')).filter(_pvsa_nombre=clave_nombre(categoria)).first()
                 if not categoria_obj:
                     categoria_obj = CategoriaObjeto.objects.create(nombre_de_categoria=categoria)
                 cache_categoria[categoria_key] = categoria_obj
-            objeto_key = key(objeto)
+            objeto_key = clave_nombre(objeto)
             if objeto_key in cache_objeto:
                 objeto_obj = cache_objeto[objeto_key]
             else:
-                objeto_obj = Objeto.objects.select_related('objeto_categoria').filter(nombre_del_objeto__iexact=objeto).first()
+                objeto_obj = Objeto.objects.select_related('objeto_categoria').alias(_pvsa_nombre=ClaveNombre('nombre_del_objeto')).filter(_pvsa_nombre=clave_nombre(objeto)).first()
                 if not objeto_obj:
                     objeto_obj = Objeto.objects.create(nombre_del_objeto=objeto, objeto_categoria=categoria_obj)
                 cache_objeto[objeto_key] = objeto_obj

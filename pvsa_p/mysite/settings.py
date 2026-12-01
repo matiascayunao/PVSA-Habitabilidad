@@ -32,7 +32,7 @@ if not SECRET_KEY:
     raise ImproperlyConfigured("Falta DJANGO_SECRET_KEY.")
 
 # SECURITY WARNING: don't run with debug turned on in production!
-DEBUG = os.environ.get("DJANGO_DEBUG", "True").lower() == "true"
+DEBUG = os.environ.get("DJANGO_DEBUG", "False").lower() == "true"
 
 ALLOWED_HOSTS = [
     "localhost",
@@ -66,6 +66,7 @@ MIDDLEWARE = [
 ]
 
 ROOT_URLCONF = 'mysite.urls'
+CSRF_FAILURE_VIEW = 'p_w_pvsa.vistas.errores.csrf_failure'
 
 TEMPLATES = [
     {

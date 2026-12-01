@@ -1,5 +1,4 @@
 from django.contrib import messages
-from django.contrib.auth import authenticate
 from django.contrib.auth import login
 from django.contrib.auth import logout
 from django.contrib.auth.decorators import login_required
@@ -61,30 +60,21 @@ def signup(request):
 def signin(request):
     from django.utils.http import url_has_allowed_host_and_scheme
 
-    if request.method == "GET":
-        return render(
-            request,
-            "signin.html",
-            {"form": AuthenticationForm},
-        )
-
-    user = authenticate(
-        request,
-        username=request.POST.get("username", ""),
-        password=request.POST.get("password", ""),
+    form = AuthenticationForm(
+        request=request,
+        data=request.POST if request.method == "POST" else None,
     )
+    form.fields["username"].error_messages["required"] = "Indica tu usuario."
+    form.fields["password"].error_messages["required"] = "Indica tu contraseña."
 
-    if user is None:
+    if request.method != "POST" or not form.is_valid():
         return render(
             request,
             "signin.html",
-            {
-                "form": AuthenticationForm,
-                "error": "Nombre o contraseña incorrectos",
-            },
+            {"form": form},
         )
 
-    login(request, user)
+    login(request, form.get_user())
 
     # Si el usuario llegó desde un QR privado,
     # devolverlo a ese QR después de iniciar sesión.

@@ -230,7 +230,11 @@
 
     const importanciaEl = findByName(importanciaName, cardRoot) || findByName(importanciaName);
 
-    if (importanciaEl && (importanciaEl.value === "" || importanciaEl.value == null)) {
+    if (importanciaEl && item.importancia != null) {
+
+      importanciaEl.value = String(item.importancia);
+
+    } else if (importanciaEl && (importanciaEl.value === "" || importanciaEl.value == null)) {
 
       importanciaEl.value = 1;
 
@@ -347,6 +351,7 @@
           tipo_objeto_id: it.tipo_objeto_id ?? it.tipo ?? it.tipoId ?? it.tipo_objeto ?? it.tipo_objetoId,
 
           label: it.label ?? it.nombre ?? it.texto ?? "",
+          importancia: it.importancia,
           referencia: it.referencia || "",
           categoria_nombre: it.categoria_nombre || "",
           objeto_nombre: it.objeto_nombre || ""

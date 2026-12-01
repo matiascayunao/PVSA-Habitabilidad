@@ -1,4 +1,5 @@
 import uuid
+from ..normalizacion import ClaveNombre, NombreUnicoMixin, clave_nombre
 
 from django.core.exceptions import ValidationError
 from django.db import models
@@ -13,6 +14,7 @@ def clave_normalizada(valor):
 def registrar_clave_sqlite(sender, connection, **kwargs):
     if connection.vendor == "sqlite":
         connection.connection.create_function("PVSA_CLAVE", 1, clave_normalizada, deterministic=True)
+        connection.connection.create_function("PVSA_NOMBRE", 1, clave_nombre, deterministic=True)
 
 
 connection_created.connect(registrar_clave_sqlite, dispatch_uid="pvsa_clave_sqlite", weak=False)
@@ -29,7 +31,12 @@ class ClaveNormalizada(models.Func):
         return super().as_sql(compiler, connection, **extra_context)
 
 
-class Sector(models.Model):
+class Sector(NombreUnicoMixin, models.Model):
+    campo_nombre = 'sector'
+
+    class Meta:
+        constraints = [models.UniqueConstraint(ClaveNombre('sector'), name='pvsa_sector_nombre_unico')]
+
 
     sector = models.CharField(max_length=100, unique=True)
 
@@ -88,7 +95,14 @@ class Piso(models.Model):
         return f"Piso {self.piso} | {self.ubicacion.ubicacion}"
 
 
-class TipoLugar(models.Model):
+class TipoLugar(NombreUnicoMixin, models.Model):
+    campo_nombre = 'tipo_de_lugar'
+
+    class Meta:
+        constraints = [models.UniqueConstraint(ClaveNombre('tipo_de_lugar'), name='pvsa_tipo_lugar_nombre_unico')]
+
+
+    revision_habituales = models.PositiveBigIntegerField(default=0, editable=False)
 
     tipo_de_lugar = models.CharField(
 

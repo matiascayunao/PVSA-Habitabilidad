@@ -1,3 +1,4 @@
+from ..normalizacion import ClaveNombre, clave_nombre, nombres_equivalentes
 from django import forms
 from django.forms import ModelForm
 from ..models import Lugar, Piso, TipoLugar
@@ -102,9 +103,7 @@ class CrearTipoLugar(ModelForm):
         if not nombre:
             return nombre
 
-        if TipoLugar.objects.filter(
-            tipo_de_lugar__iexact=nombre
-        ).exists():
+        if TipoLugar.objects.alias(_pvsa_nombre=ClaveNombre('tipo_de_lugar')).filter(_pvsa_nombre=clave_nombre(nombre)).exists():
             raise forms.ValidationError(
                 "Ya existe un tipo de lugar con este nombre."
             )
@@ -135,7 +134,7 @@ class EditarTipoLugar(ModelForm):
 
         existe = (
             TipoLugar.objects
-            .filter(tipo_de_lugar__iexact=nombre)
+            .alias(_pvsa_nombre=ClaveNombre('tipo_de_lugar')).filter(_pvsa_nombre=clave_nombre(nombre))
             .exclude(pk=self.instance.pk)
             .exists()
         )

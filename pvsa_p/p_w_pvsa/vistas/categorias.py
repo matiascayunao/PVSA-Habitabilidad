@@ -2,7 +2,7 @@ from ..servicios.estructura import guardar_sin_duplicados
 from ..servicios.identificadores import entero_identificador
 from django.contrib import messages
 from django.contrib.auth.decorators import login_required
-from django.db import transaction
+from django.db import IntegrityError, OperationalError, connection
 from django.shortcuts import get_object_or_404
 from django.shortcuts import redirect
 from django.shortcuts import render
@@ -23,6 +23,7 @@ from ..models import TipoObjeto
 from ..models import ObjetoLugar
 from ..models import TipoLugarObjetoTipico
 from .eliminacion import _confirm_delete
+from ..servicios.configuracion_habituales import ConflictoHabituales, guardar_configuracion, version_configuracion
 
 
 @login_required
@@ -35,6 +36,7 @@ def lista_tipos_lugar(request):
 def detalle_tipo_lugar(request, tipo_lugar_id):
 
     tipo = get_object_or_404(TipoLugar, pk=tipo_lugar_id)
+    estado_respuesta = 200
 
     if request.method == "POST":
         nuevos_ids = []
@@ -70,28 +72,19 @@ def detalle_tipo_lugar(request, tipo_lugar_id):
         if invalido:
             messages.error(request, "Selecciona variantes existentes, una importancia válida y un orden entre 0 y 32767. No se modificaron los objetos habituales.")
         else:
-            with transaction.atomic():
-                existentes = {
-                    relacion.tipo_objeto_id: relacion
-                    for relacion in TipoLugarObjetoTipico.objects.select_for_update().filter(tipo_lugar=tipo)
-                }
-                TipoLugarObjetoTipico.objects.filter(tipo_lugar=tipo).exclude(tipo_objeto_id__in=nuevos_ids).delete()
-                orden = max((configuracion[identificador].get("orden", relacion.orden) for identificador, relacion in existentes.items() if identificador in nuevos_ids), default=-1) + 1
-                for tipo_id in nuevos_ids:
-                    relacion = existentes.get(tipo_id)
-                    if relacion is None:
-                        TipoLugarObjetoTipico.objects.create(
-                            tipo_lugar=tipo, tipo_objeto_id=tipo_id, activo=True,
-                            orden=configuracion[tipo_id].get("orden", min(orden, 32767)),
-                            importancia=configuracion[tipo_id].get("importancia", 1),
-                        )
-                        orden += 1
-                    else:
-                        relacion.activo = True
-                        for campo, valor in configuracion[tipo_id].items():
-                            setattr(relacion, campo, valor)
-                        relacion.save(update_fields=["activo", *configuracion[tipo_id]])
-            return redirect("detalle_tipo_lugar", tipo_lugar_id=tipo.id)
+            try:
+                guardar_configuracion(tipo.pk, request.POST.get("version_habituales", ""), nuevos_ids, configuracion)
+            except (ConflictoHabituales, IntegrityError, OperationalError) as error:
+                if isinstance(error, OperationalError) and (
+                    connection.vendor != "sqlite"
+                    or getattr(error.__cause__, "sqlite_errorcode", 0) & 0xFF not in (5, 6)
+                ):
+                    raise
+                messages.error(request, str(error) if isinstance(error, ConflictoHabituales) else
+                               "Otro guardado está en curso o cambió el catálogo. Actualiza la página antes de guardar nuevamente.")
+                estado_respuesta = 409
+            else:
+                return redirect("detalle_tipo_lugar", tipo_lugar_id=tipo.id)
 
     lugares = Lugar.objects.filter(lugar_tipo_lugar=tipo).order_by("nombre_del_lugar")
 
@@ -133,7 +126,9 @@ def detalle_tipo_lugar(request, tipo_lugar_id):
             "tipicos": tipicos_qs,
             "tipicos_ids": tipicos_ids,
             "tipos_objeto": tipos_objeto,
+            "version_habituales": version_configuracion(tipo.pk),
         },
+        status=estado_respuesta,
     )
 
 
@@ -151,11 +146,12 @@ def crear_tipo_lugar(request):
     }
 
     if request.method == "POST" and form.is_valid():
-        tipo = form.save()
-        return redirect(
-            "detalle_tipo_lugar",
-            tipo_lugar_id=tipo.id,
-        )
+        tipo = guardar_sin_duplicados(form)
+        if tipo is not None:
+            return redirect(
+                "detalle_tipo_lugar",
+                tipo_lugar_id=tipo.id,
+            )
 
     return render(
         request,
@@ -182,8 +178,8 @@ def editar_tipo_lugar(request, tipo_lugar_id):
 
     form = EditarTipoLugar(request.POST, instance=tipo)
     if form.is_valid():
-        form.save()
-        return redirect("detalle_tipo_lugar", tipo_lugar_id=tipo.id)
+        if guardar_sin_duplicados(form) is not None:
+            return redirect("detalle_tipo_lugar", tipo_lugar_id=tipo.id)
 
     return render(
         request,
@@ -239,11 +235,12 @@ def crear_categoria_objeto(request):
     }
 
     if request.method == "POST" and form.is_valid():
-        categoria = form.save()
-        return redirect(
-            "detalle_categoria",
-            categoria_id=categoria.id,
-        )
+        categoria = guardar_sin_duplicados(form)
+        if categoria is not None:
+            return redirect(
+                "detalle_categoria",
+                categoria_id=categoria.id,
+            )
 
     return render(
         request,
@@ -270,8 +267,8 @@ def editar_categoria(request, categoria_id):
 
     form = EditarCategoria(request.POST, instance=categoria)
     if form.is_valid():
-        form.save()
-        return redirect("detalle_categoria", categoria_id=categoria.id)
+        if guardar_sin_duplicados(form) is not None:
+            return redirect("detalle_categoria", categoria_id=categoria.id)
 
     return render(
         request,
@@ -370,11 +367,12 @@ def crear_objeto(request):
     }
 
     if request.method == "POST" and form.is_valid():
-        objeto = form.save()
-        return redirect(
-            "detalle_objeto",
-            objeto_id=objeto.id,
-        )
+        objeto = guardar_sin_duplicados(form)
+        if objeto is not None:
+            return redirect(
+                "detalle_objeto",
+                objeto_id=objeto.id,
+            )
 
     return render(
         request,
@@ -401,8 +399,8 @@ def editar_objeto(request, objeto_id):
 
     form = EditarObjeto(request.POST, instance=objeto)
     if form.is_valid():
-        form.save()
-        return redirect("detalle_objeto", objeto_id=objeto.id)
+        if guardar_sin_duplicados(form) is not None:
+            return redirect("detalle_objeto", objeto_id=objeto.id)
 
     return render(
         request,

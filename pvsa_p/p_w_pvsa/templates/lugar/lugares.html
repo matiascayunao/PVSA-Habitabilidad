@@ -4,6 +4,7 @@
 {% block title %}Lugares · PVSA{% endblock %}
 
 {% block content %}
+{% with puede_administrar=user|es_administrador_pvsa %}
 <div class="py-2 py-lg-3 lugar-lugares">
 
   <div class="d-flex flex-column flex-lg-row align-items-lg-end justify-content-between gap-3 mb-4">
@@ -34,7 +35,7 @@
         {% endif %}
       </button>
 
-      {% if user|es_administrador_pvsa %}<a href="{% url 'crear_lugar' %}" class="btn pvsa-btn">
+      {% if puede_administrar %}<a href="{% url 'crear_lugar' %}" class="btn pvsa-btn">
         <i class="bi bi-plus-circle me-1"></i>
         Crear lugar
       </a>{% endif %}
@@ -187,7 +188,7 @@
                   Ver lugar
                 </a>
 
-                {% if user|es_administrador_pvsa %}<a
+                {% if puede_administrar %}<a
                   href="{% url 'editar_lugar' lugar_id=lugar.id %}"
                   class="btn btn-outline-secondary"
                   title="Editar lugar"
@@ -239,7 +240,7 @@
             </a>
           {% endif %}
 
-          {% if user|es_administrador_pvsa %}<a href="{% url 'crear_lugar' %}" class="btn pvsa-btn">
+          {% if puede_administrar %}<a href="{% url 'crear_lugar' %}" class="btn pvsa-btn">
             <i class="bi bi-plus-circle me-1"></i>
             Crear lugar
           </a>{% endif %}
@@ -678,4 +679,5 @@ document.addEventListener("DOMContentLoaded", function () {
   }
 });
 </script>
+{% endwith %}
 {% endblock %}

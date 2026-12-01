@@ -17,6 +17,12 @@ Including another URLconf
 from django.contrib import admin
 from django.urls import path, include
 from p_w_pvsa.vistas.autenticacion import signin
+from django.conf import settings
+from django.urls import re_path
+from django.contrib.staticfiles.views import serve as serve_static
+
+handler403 = 'p_w_pvsa.vistas.errores.acceso_denegado'
+handler404 = 'p_w_pvsa.vistas.errores.no_encontrado'
 
 urlpatterns = [
     path('admin/', admin.site.urls),
@@ -25,3 +31,14 @@ urlpatterns = [
     path("accounts/login/", signin, name="login"),
     path("accounts/", include("django.contrib.auth.urls")),
 ]
+
+if settings.PVSA_ENV == 'development' and not settings.DEBUG:
+    def static_local(request, path):
+        response = serve_static(request, path, insecure=True)
+        if path.lower().endswith('.js'):
+            response['Content-Type'] = 'text/javascript'
+        elif path.lower().endswith('.css'):
+            response['Content-Type'] = 'text/css'
+        return response
+
+    urlpatterns.insert(0, re_path(r'^static/(?P<path>.*)$', static_local))

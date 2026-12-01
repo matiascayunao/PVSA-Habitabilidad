@@ -29,13 +29,14 @@
         </div>
       </div>
 
-      <form method="post" novalidate>
+      <form method="post" novalidate data-pvsa-form>
         {% csrf_token %}
         {% for hidden in form.hidden_fields %}{{ hidden }}{% endfor %}
+        {% include "componentes/errores_formulario.html" %}
 
         {% if form.non_field_errors %}
-          <div class="alert alert-danger rounded-4 shadow-sm">
-            {{ form.non_field_errors }}
+          <div class="alert alert-danger rounded-4 shadow-sm" data-pvsa-general-error>
+            {% include "componentes/causas_error.html" with errors=form.non_field_errors field=None %}
             {% if form.conflicto_version %}
               <a href="{{ request.path }}" class="alert-link">Recargar valores actuales</a>
             {% endif %}
@@ -85,14 +86,14 @@
                   {% endif %}
 
                   {% if field.errors %}
-                    <div class="field-error mt-2">
+                    <div class="field-error mt-2" id="{{ field.id_for_label }}_error">
                       <i class="bi bi-exclamation-circle me-1"></i>
-                      {{ field.errors|striptags }}
+                      {% include "componentes/causas_error.html" with errors=field.errors field=field %}
                     </div>
                   {% endif %}
 
                   {% if field.help_text and field.name != "es_area_comun" %}
-                    <div class="form-text">
+                    <div class="form-text" id="{{ field.id_for_label }}_helptext">
                       {{ field.help_text }}
                     </div>
                   {% endif %}

@@ -38,12 +38,13 @@
         {% endif %}
       </div>
 
-      <form method="post" novalidate id="crearObjetoForm">
+      <form method="post" novalidate id="crearObjetoForm" data-pvsa-form>
         {% csrf_token %}
 
+        {% include "componentes/errores_formulario.html" %}
         {% if form.non_field_errors %}
           <div class="alert alert-danger shadow-sm rounded-4">
-            {{ form.non_field_errors }}
+            {% include "componentes/causas_error.html" with errors=form.non_field_errors field=None %}
           </div>
         {% endif %}
 
@@ -63,7 +64,8 @@
               </div>
             </div>
 
-            <div class="d-none">
+            <div class="mb-3" data-pvsa-native-catalog>
+              <label class="form-label" for="{{ form.tipo_de_objeto.id_for_label }}">Tipo de objeto</label>
               {{ form.tipo_de_objeto }}
             </div>
 
@@ -75,6 +77,8 @@
               <input
                 type="search"
                 id="buscarTipoObjeto"
+                data-pvsa-error-proxy="{{ form.tipo_de_objeto.id_for_label }}"
+                aria-label="Buscar tipo de objeto en el catálogo"
                 class="form-control border-start-0 ps-0"
                 placeholder="Ej: WC, lavamanos, Fanaloza, cerámica..."
                 autocomplete="off"
@@ -169,8 +173,8 @@
             </div>
 
             {% if form.tipo_de_objeto.errors %}
-              <div class="alert alert-danger py-2">
-                {{ form.tipo_de_objeto.errors|striptags }}
+              <div class="field-error alert alert-danger py-2" id="{{ form.tipo_de_objeto.id_for_label }}_error">
+                {% include "componentes/causas_error.html" with errors=form.tipo_de_objeto.errors field=form.tipo_de_objeto %}
               </div>
             {% endif %}
 
@@ -216,10 +220,11 @@
                 </label>
 
                 {{ form.cantidad }}
+                <span class="visually-hidden" id="{{ form.cantidad.id_for_label }}_helptext">{{ form.cantidad.help_text }}</span>
 
                 {% if form.cantidad.errors %}
-                  <div class="text-danger small mt-1">
-                    {{ form.cantidad.errors|striptags }}
+                  <div class="field-error text-danger small mt-1" id="{{ form.cantidad.id_for_label }}_error">
+                    {% include "componentes/causas_error.html" with errors=form.cantidad.errors field=form.cantidad %}
                   </div>
                 {% endif %}
               </div>
@@ -231,10 +236,11 @@
                 </label>
 
                 {{ form.cantidad_mala }}
+                <span class="visually-hidden" id="{{ form.cantidad_mala.id_for_label }}_helptext">{{ form.cantidad_mala.help_text }}</span>
 
                 {% if form.cantidad_mala.errors %}
-                  <div class="text-danger small mt-1">
-                    {{ form.cantidad_mala.errors|striptags }}
+                  <div class="field-error text-danger small mt-1" id="{{ form.cantidad_mala.id_for_label }}_error">
+                    {% include "componentes/causas_error.html" with errors=form.cantidad_mala.errors field=form.cantidad_mala %}
                   </div>
                 {% endif %}
               </div>
@@ -246,10 +252,11 @@
                 </label>
 
                 {{ form.cantidad_pendiente }}
+                <span class="visually-hidden" id="{{ form.cantidad_pendiente.id_for_label }}_helptext">{{ form.cantidad_pendiente.help_text }}</span>
 
                 {% if form.cantidad_pendiente.errors %}
-                  <div class="text-danger small mt-1">
-                    {{ form.cantidad_pendiente.errors|striptags }}
+                  <div class="field-error text-danger small mt-1" id="{{ form.cantidad_pendiente.id_for_label }}_error">
+                    {% include "componentes/causas_error.html" with errors=form.cantidad_pendiente.errors field=form.cantidad_pendiente %}
                   </div>
                 {% endif %}
               </div>
@@ -324,12 +331,12 @@
                   {{ form.importancia }}
 
                   {% if form.importancia.errors %}
-                    <div class="text-danger small mt-1">
-                      {{ form.importancia.errors|striptags }}
+                    <div class="field-error text-danger small mt-1" id="{{ form.importancia.id_for_label }}_error">
+                      {% include "componentes/causas_error.html" with errors=form.importancia.errors field=form.importancia %}
                     </div>
                   {% endif %}
 
-                  <div class="form-text">
+                  <div class="form-text" id="{{ form.importancia.id_for_label }}_helptext">
                     Indica qué tan importante es este objeto para el funcionamiento del lugar.
                   </div>
                 </div>
@@ -342,12 +349,12 @@
                   {{ form.minimo_operativo }}
 
                   {% if form.minimo_operativo.errors %}
-                    <div class="text-danger small mt-1">
-                      {{ form.minimo_operativo.errors|striptags }}
+                    <div class="field-error text-danger small mt-1" id="{{ form.minimo_operativo.id_for_label }}_error">
+                      {% include "componentes/causas_error.html" with errors=form.minimo_operativo.errors field=form.minimo_operativo %}
                     </div>
                   {% endif %}
 
-                  <div class="form-text">
+                  <div class="form-text" id="{{ form.minimo_operativo.id_for_label }}_helptext">
                     Cantidad mínima de unidades que deben estar disponibles para considerar aceptable este objeto.
                   </div>
                 </div>
@@ -361,8 +368,8 @@
                   {{ form.detalle }}
 
                   {% if form.detalle.errors %}
-                    <div class="text-danger small mt-1">
-                      {{ form.detalle.errors|striptags }}
+                    <div class="field-error text-danger small mt-1" id="{{ form.detalle.id_for_label }}_error">
+                      {% include "componentes/causas_error.html" with errors=form.detalle.errors field=form.detalle %}
                     </div>
                   {% endif %}
 
@@ -380,7 +387,7 @@
           <div class="card-body p-3 d-flex flex-column flex-sm-row align-items-sm-center justify-content-between gap-3">
 
             <div>
-              <div class="fw-semibold">Listo para guardar</div>
+              <div class="fw-semibold" data-pvsa-status role="status" aria-live="polite">{% if form.errors %}Revisa los errores antes de guardar.{% else %}Pendiente de validación al guardar.{% endif %}</div>
               <div class="small text-muted">
                 El sistema calculará automáticamente el estado del objeto.
               </div>
@@ -430,7 +437,7 @@
                       name="nuevo_modo"
                       value="nuevo"
                       class="form-check-input"
-                      {% if nuevo_valores.modo != "variante" %}checked{% endif %}
+                      {% if nuevo_valores.modo == "nuevo" %}checked{% endif %}
                     >
 
                     <span>
@@ -576,7 +583,7 @@
                   </div>
                 </div>
 
-                <div id="modalCatalogError" class="alert alert-danger d-none mt-3 mb-0"></div>
+                <div id="modalCatalogError" class="alert alert-danger d-none mt-3 mb-0" role="alert" aria-live="polite"></div>
 
               </div>
 
@@ -931,11 +938,31 @@ document.addEventListener("DOMContentLoaded", function () {
     };
   }
 
+  function notifyCatalogState(selected) {
+    if (!typeSelect) return;
+    typeSelect.dataset.pvsaCatalogResolved = selected ? "true" : "false";
+    typeSelect.dispatchEvent(new Event("change", { bubbles: true }));
+  }
+
+  function discardCreation() {
+    modeInputs.forEach(function (input) { input.checked = false; });
+    [newObjectName, existingObject, existingCategory, newCategory, newBrand, newMaterial].forEach(function (input) {
+      if (input) input.value = "";
+    });
+    modalSnapshot = [];
+    catalogConfirmed = false;
+    if (pendingBox) pendingBox.classList.add("d-none");
+    if (pendingName) pendingName.textContent = "—";
+    if (pendingMeta) pendingMeta.textContent = "—";
+    updateMode();
+  }
+
   function selectExisting(button) {
     if (!typeSelect || !button) return;
 
     typeSelect.value = button.dataset.id;
-    typeSelect.dispatchEvent(new Event("change", { bubbles: true }));
+    if (!typeSelect.value || typeSelect.value !== button.dataset.id) return;
+    discardCreation();
 
     resultButtons.forEach(function (item) {
       item.classList.toggle("is-selected", item === button);
@@ -946,20 +973,18 @@ document.addEventListener("DOMContentLoaded", function () {
     if (selectedName) selectedName.textContent = label.name;
     if (selectedMeta) selectedMeta.textContent = label.meta;
     if (selectedBox) selectedBox.classList.remove("d-none");
-    if (pendingBox) pendingBox.classList.add("d-none");
+    notifyCatalogState(true);
   }
 
-  function clearExistingSelection() {
-    if (typeSelect) {
-      typeSelect.value = "";
-      typeSelect.dispatchEvent(new Event("change", { bubbles: true }));
-    }
+  function clearExistingSelection(notify = true) {
+    if (typeSelect) typeSelect.value = "";
 
     resultButtons.forEach(function (item) {
       item.classList.remove("is-selected");
     });
 
     if (selectedBox) selectedBox.classList.add("d-none");
+    if (notify) notifyCatalogState(false);
   }
 
   function filterResults() {
@@ -1002,16 +1027,6 @@ document.addEventListener("DOMContentLoaded", function () {
     });
   }
 
-  if (typeSelect && typeSelect.value) {
-    const initialButton = resultButtons.find(function (button) {
-      return button.dataset.id === typeSelect.value;
-    });
-
-    if (initialButton) {
-      selectExisting(initialButton);
-    }
-  }
-
   filterResults();
 
   const modeInputs = Array.from(document.querySelectorAll('input[name="nuevo_modo"]'));
@@ -1025,6 +1040,24 @@ document.addEventListener("DOMContentLoaded", function () {
   const newMaterial = document.getElementById("nuevo_material");
   const useNewButton = document.getElementById("useNewObject");
   const modalError = document.getElementById("modalCatalogError");
+  const catalogModal = document.getElementById("nuevoObjetoModal");
+  let modalSnapshot = [];
+  let catalogConfirmed = false;
+  if (catalogModal) {
+    catalogModal.addEventListener('show.bs.modal', function () {
+      catalogConfirmed = false;
+      modalSnapshot = Array.from(catalogModal.querySelectorAll('input, select')).map(function (input) {
+        return { input: input, value: input.value, checked: input.checked };
+      });
+    });
+    catalogModal.addEventListener('hidden.bs.modal', function () {
+      if (!catalogConfirmed) modalSnapshot.forEach(function (item) {
+        item.input.value = item.value;
+        item.input.checked = item.checked;
+      });
+      updateMode();
+    });
+  }
 
   function currentMode() {
     const selected = modeInputs.find(function (input) {
@@ -1123,11 +1156,14 @@ document.addEventListener("DOMContentLoaded", function () {
 
       meta += " · " + (brand || "Sin marca") + " · " + (material || "Sin material");
 
-      clearExistingSelection();
+      clearExistingSelection(false);
+      modeInputs.forEach(function (input) { input.checked = input.value === mode; });
+      catalogConfirmed = true;
 
       if (pendingName) pendingName.textContent = name;
       if (pendingMeta) pendingMeta.textContent = meta;
       if (pendingBox) pendingBox.classList.remove("d-none");
+      notifyCatalogState(true);
 
       const modalElement = document.getElementById("nuevoObjetoModal");
 
@@ -1149,14 +1185,26 @@ document.addEventListener("DOMContentLoaded", function () {
   function numberValue(input) {
     if (!input) return 0;
 
-    const value = parseInt(input.value, 10);
-    return Number.isFinite(value) ? Math.max(0, value) : 0;
+    if (!String(input.value).trim()) return null;
+    const value = Number(input.value);
+    return Number.isSafeInteger(value) && value >= Number(input.min || 0) && value <= Number(input.max || 32767) ? value : null;
   }
 
   function updatePreview() {
     const total = numberValue(totalInput);
     const fails = numberValue(failInput);
     const reviews = numberValue(reviewInput);
+    const minimum = numberValue(document.getElementById("{{ form.minimo_operativo.id_for_label }}"));
+
+    if ([total, fails, reviews, minimum].includes(null) || fails + reviews > total || minimum > total) {
+      if (workingEl) workingEl.textContent = '—';
+      if (stateEl) {
+        stateEl.classList.remove('preview-ok', 'preview-fail');
+        stateEl.classList.add('preview-review');
+        stateEl.textContent = 'Revisa las cantidades para calcular la vista previa.';
+      }
+      return;
+    }
 
     const working = Math.max(0, total - fails - reviews);
 
@@ -1180,7 +1228,7 @@ document.addEventListener("DOMContentLoaded", function () {
     }
   }
 
-  [totalInput, failInput, reviewInput].forEach(function (input) {
+  [totalInput, failInput, reviewInput, document.getElementById("{{ form.minimo_operativo.id_for_label }}")].forEach(function (input) {
     if (input) {
       input.addEventListener("input", updatePreview);
       input.addEventListener("change", updatePreview);
@@ -1189,11 +1237,23 @@ document.addEventListener("DOMContentLoaded", function () {
 
   updatePreview();
 
+  if (typeSelect) typeSelect.dataset.pvsaCatalogResolved = "false";
+
+  if (typeSelect && typeSelect.value) {
+    const initialButton = resultButtons.find(function (button) {
+      return button.dataset.id === typeSelect.value;
+    });
+
+    if (initialButton) {
+      selectExisting(initialButton);
+    }
+  }
+
   const hasPendingValues =
     (newObjectName && newObjectName.value.trim()) ||
     (existingObject && existingObject.value);
 
-  if (!typeSelect?.value && hasPendingValues) {
+  if (!typeSelect?.value && modeInputs.some(function (input) { return input.checked; }) && hasPendingValues) {
     let name = "";
     let meta = "";
     const mode = currentMode();
@@ -1223,6 +1283,7 @@ document.addEventListener("DOMContentLoaded", function () {
       if (pendingBox) pendingBox.classList.remove("d-none");
     }
   }
+  if (typeSelect) typeSelect.closest('[data-pvsa-native-catalog]')?.classList.add('d-none');
 });
 </script>
 {% endblock %}

@@ -336,7 +336,7 @@ def crear_objeto_lugar(request, lugar_id):
     categorias_catalogo = CategoriaObjeto.objects.all().order_by("nombre_de_categoria")
 
     nuevo_valores = {
-        "modo": request.POST.get("nuevo_modo", "nuevo") if request.method == "POST" else "nuevo",
+        "modo": request.POST.get("nuevo_modo", "") if request.method == "POST" else "",
         "objeto_existente": request.POST.get("nuevo_objeto_existente", "") if request.method == "POST" else "",
         "objeto_nombre": request.POST.get("nuevo_objeto_nombre", "") if request.method == "POST" else "",
         "categoria_existente": request.POST.get("nueva_categoria_existente", "") if request.method == "POST" else "",

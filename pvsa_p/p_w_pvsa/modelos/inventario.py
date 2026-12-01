@@ -1,6 +1,8 @@
 from copy import copy
 
 from django.core.exceptions import ValidationError
+from django.core.validators import MinValueValidator, MaxValueValidator
+from ..validaciones import CantidadesModeloMixin, MAX_CANTIDAD
 from django.db import models, transaction
 from django.db.models.deletion import ProtectedError
 from django.db.models.signals import pre_delete
@@ -21,7 +23,9 @@ def proteger_inventario_con_historicos(sender, instance, using, **kwargs):
         raise ProtectedError("No se puede eliminar un inventario con históricos asociados.", [instance])
 
 
-class ObjetoLugar(models.Model):
+class ObjetoLugar(CantidadesModeloMixin, models.Model):
+    campos_cantidades = {'cantidad': 1, 'cantidad_mala': 0, 'cantidad_pendiente': 0, 'minimo_operativo': 1}
+
 
     ESTADO = (
 
@@ -43,7 +47,7 @@ class ObjetoLugar(models.Model):
 
     )
 
-    cantidad = models.SmallIntegerField()
+    cantidad = models.SmallIntegerField(validators=[MinValueValidator(1), MaxValueValidator(MAX_CANTIDAD)])
 
     estado = models.CharField(
 
@@ -77,31 +81,11 @@ class ObjetoLugar(models.Model):
 
     )
 
-    cantidad_mala = models.SmallIntegerField(
+    cantidad_mala = models.SmallIntegerField(default=0, validators=[MinValueValidator(0), MaxValueValidator(MAX_CANTIDAD)])
 
-        default=0,
+    cantidad_pendiente = models.SmallIntegerField(default=0, validators=[MinValueValidator(0), MaxValueValidator(MAX_CANTIDAD)])
 
-    )
-
-    cantidad_pendiente = models.SmallIntegerField(
-
-        default=0,
-
-    )
-
-    minimo_operativo = models.SmallIntegerField(
-
-        default=1,
-
-        help_text=(
-
-            "Cantidad mínima que debe estar funcionando "
-
-            "para considerar aceptable este objeto."
-
-        ),
-
-    )
+    minimo_operativo = models.SmallIntegerField(default=1, help_text="Cantidad mínima que debe estar funcionando para considerar aceptable este objeto.", validators=[MinValueValidator(1), MaxValueValidator(MAX_CANTIDAD)])
 
     lugar = models.ForeignKey(
 
@@ -309,107 +293,10 @@ class ObjetoLugar(models.Model):
         )
 
     def clean(self):
-
         super().clean()
-
         if self.lugar_id and self.tipo_de_objeto_id:
-            duplicados = type(self).objects.filter(
-                lugar_id=self.lugar_id, tipo_de_objeto_id=self.tipo_de_objeto_id,
-            ).exclude(pk=self.pk)
-            if duplicados.exists():
-                raise ValidationError({
-                    "tipo_de_objeto": "Esta variante ya está registrada en este lugar.",
-                })
-
-        cantidad = self.cantidad or 0
-
-        cantidad_mala = self.cantidad_mala or 0
-
-        cantidad_pendiente = (
-
-            self.cantidad_pendiente or 0
-
-        )
-
-        minimo_operativo = (
-
-            self.minimo_operativo if self.minimo_operativo is not None else 1
-
-        )
-
-        if cantidad <= 0:
-
-            raise ValidationError({
-
-                "cantidad":
-
-                    "La cantidad debe ser mayor a 0."
-
-            })
-
-        if cantidad_mala < 0:
-
-            raise ValidationError({
-
-                "cantidad_mala":
-
-                    "La cantidad mala no puede ser negativa."
-
-            })
-
-        if cantidad_pendiente < 0:
-
-            raise ValidationError({
-
-                "cantidad_pendiente":
-
-                    "La cantidad pendiente no puede ser negativa."
-
-            })
-
-        if (
-
-            cantidad_mala
-
-            + cantidad_pendiente
-
-            > cantidad
-
-        ):
-
-            raise ValidationError(
-
-                "La suma de cantidad mala y "
-
-                "cantidad pendiente no puede superar "
-
-                "la cantidad total."
-
-            )
-
-        if minimo_operativo < 1:
-
-            raise ValidationError({
-
-                "minimo_operativo":
-
-                    "El mínimo operativo debe ser "
-
-                    "al menos 1."
-
-            })
-
-        if minimo_operativo > cantidad:
-
-            raise ValidationError({
-
-                "minimo_operativo":
-
-                    "El mínimo operativo no puede ser "
-
-                    "mayor que la cantidad total."
-
-            })
+            if type(self).objects.filter(lugar_id=self.lugar_id, tipo_de_objeto_id=self.tipo_de_objeto_id).exclude(pk=self.pk).exists():
+                raise ValidationError({"tipo_de_objeto": "Esta variante ya está registrada en este lugar."})
 
     class Meta:
         constraints = [
@@ -605,7 +492,9 @@ class ObjetoLugar(models.Model):
         self._recordar_guardado(kwargs.get("update_fields"))
 
 
-class HistoricoObjeto(models.Model):
+class HistoricoObjeto(CantidadesModeloMixin, models.Model):
+    campos_cantidades = {'cantidad_anterior': 1, 'cantidad_mala_anterior': 0, 'cantidad_pendiente_anterior': 0, 'minimo_operativo_anterior': 1}
+
 
     variante_anterior = models.JSONField(null=True, blank=True, editable=False)
 
@@ -625,31 +514,19 @@ class HistoricoObjeto(models.Model):
 
     cantidad_mala_anterior = (
 
-        models.SmallIntegerField(
-
-            default=0,
-
-        )
+        models.SmallIntegerField(default=0, validators=[MinValueValidator(0), MaxValueValidator(MAX_CANTIDAD)])
 
     )
 
     cantidad_pendiente_anterior = (
 
-        models.SmallIntegerField(
-
-            default=0,
-
-        )
+        models.SmallIntegerField(default=0, validators=[MinValueValidator(0), MaxValueValidator(MAX_CANTIDAD)])
 
     )
 
     minimo_operativo_anterior = (
 
-        models.SmallIntegerField(
-
-            default=1,
-
-        )
+        models.SmallIntegerField(default=1, validators=[MinValueValidator(1), MaxValueValidator(MAX_CANTIDAD)])
 
     )
 
@@ -667,7 +544,7 @@ class HistoricoObjeto(models.Model):
 
     cantidad_anterior = (
 
-        models.SmallIntegerField()
+        models.SmallIntegerField(validators=[MinValueValidator(1), MaxValueValidator(MAX_CANTIDAD)])
 
     )
 
@@ -696,6 +573,14 @@ class HistoricoObjeto(models.Model):
             "lugar_id": inventario.lugar_id,
             "fecha_registro": timezone.now().isoformat(),
         }
+        lugar = Lugar.objects.select_related("piso__ubicacion__sector").filter(pk=inventario.lugar_id).first()
+        if lugar is not None:
+            datos["lugar"] = {
+                "id": lugar.pk, "nombre": lugar.nombre_del_lugar,
+                "piso_id": lugar.piso_id, "piso": lugar.piso.piso,
+                "ubicacion_id": lugar.piso.ubicacion_id, "ubicacion": lugar.piso.ubicacion.ubicacion,
+                "sector_id": lugar.piso.ubicacion.sector_id, "sector": lugar.piso.ubicacion.sector.sector,
+            }
         variante = TipoObjeto.objects.select_related("objeto__objeto_categoria").filter(
             pk=inventario.tipo_de_objeto_id,
         ).first()
@@ -712,6 +597,19 @@ class HistoricoObjeto(models.Model):
             "marca": variante.marca,
             "material": variante.material,
         }
+
+    @property
+    def identidad_lugar_origen(self):
+        datos = self.variante_anterior or {}
+        lugar_id = datos.get("lugar_id")
+        lugar = datos.get("lugar") if isinstance(datos.get("lugar"), dict) else {}
+        if (lugar_id is not None and lugar.get("id") == lugar_id and lugar.get("nombre")
+                and all(campo in lugar for campo in ("piso", "ubicacion", "sector"))):
+            return (f"{lugar['nombre']} · Piso {lugar['piso']} · "
+                    f"{lugar['ubicacion']} · {lugar['sector']} [lugar {lugar_id}]")
+        if lugar_id is not None:
+            return f"Lugar histórico ID {lugar_id} (nombre y ubicación no registrados)"
+        return "Origen histórico no registrado"
 
     @property
     def identidad_variante(self):
@@ -736,10 +634,12 @@ class HistoricoObjeto(models.Model):
                 )
                 self.variante_anterior = self.capturar_variante(inventario)
                 self.variante_anterior.pop("lugar_id", None)
+                self.variante_anterior.pop("lugar", None)
         else:
             anterior = type(self).objects.get(pk=self.pk)
             if self.variante_anterior != anterior.variante_anterior:
                 raise ValidationError("La identidad de la variante histórica es inmutable.")
+        self.full_clean()
         super().save(*args, **kwargs)
 
     def __str__(self):

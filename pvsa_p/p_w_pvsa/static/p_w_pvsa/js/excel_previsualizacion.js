@@ -19,7 +19,7 @@
     if (!texto) return predeterminado;
     if (!/^-?\d+$/.test(texto)) return NaN;
     const numero = Number(texto);
-    return Number.isSafeInteger(numero) && numero <= 2147483647 && numero >= -2147483648
+    return Number.isSafeInteger(numero) && numero <= 32767 && numero >= 0
       ? numero : NaN;
   }
   function recalcularEstadoFila(tr){
@@ -256,12 +256,13 @@
     applyCols(saved);
   }
   const btnGuardar = document.getElementById("btnGuardar");
+  const btnPrevisualizar = document.getElementById("btnPrevisualizar");
   const payloadInput = document.getElementById("payload_json");
   const form = document.getElementById("importForm");
   const spinner = document.getElementById("saveSpinner");
   const btnLabel = btnGuardar ? btnGuardar.querySelector(".btnLabel") : null;
   if (btnGuardar && tabla && payloadInput && form) {
-    btnGuardar.addEventListener("click", () => {
+    const enviar = (previsualizar) => {
       const trs = Array.from(tabla.querySelectorAll("tbody tr"));
       const validationAlert = document.getElementById("previewValidationAlert");
       let filasInvalidas = 0;
@@ -311,12 +312,13 @@
         form.reportValidity();
         return;
       }
-      if (!window.confirm("Se importarán " + trs.length + " filas. Los inventarios que ya existan se actualizarán, reemplazando cantidades, importancia y observaciones. ¿Continuar?")) {
+      if (!previsualizar && !window.confirm("Se importarán " + trs.length + " filas. Los inventarios que ya existan se actualizarán, reemplazando cantidades, importancia y observaciones. ¿Continuar?")) {
         return;
       }
       btnGuardar.disabled = true;
+      if (btnPrevisualizar) btnPrevisualizar.disabled = true;
       if (spinner) spinner.classList.remove("d-none");
-      if (btnLabel) btnLabel.textContent = "Importando...";
+      if (btnLabel) btnLabel.textContent = previsualizar ? "Previsualizando..." : "Importando...";
       const rows = [];
       trs.forEach(tr => {
         recalcularEstadoFila(tr);
@@ -340,7 +342,10 @@
         rows.push(obj);
       });
       payloadInput.value = JSON.stringify({ objetos_lugar: rows });
+      document.getElementById("accion_importacion").value = previsualizar ? "previsualizar" : "confirmar";
       form.requestSubmit();
-    });
+    };
+    btnGuardar.addEventListener("click", () => enviar(false));
+    if (btnPrevisualizar) btnPrevisualizar.addEventListener("click", () => enviar(true));
   }
 })();

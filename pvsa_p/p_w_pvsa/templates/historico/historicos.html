@@ -95,8 +95,8 @@
           class="col-12 col-xl-6 historico-item"
           data-fecha="{{ h.fecha_anterior|date:'Y-m-d' }}"
           data-objeto="{{ h.identidad_variante|lower|escape }}"
-          data-lugar="{{ h.objeto_del_lugar.lugar.nombre_del_lugar|lower|escape }}"
-          data-search="{{ h.identidad_variante|lower|escape }} {{ h.variante_anterior.marca|default:''|lower|escape }} {{ h.variante_anterior.material|default:''|lower|escape }} {{ h.objeto_del_lugar.lugar.nombre_del_lugar|lower|escape }} {{ h.objeto_del_lugar.lugar.piso.ubicacion.ubicacion|lower|escape }} {{ h.objeto_del_lugar.lugar.piso.ubicacion.sector.sector|lower|escape }}"
+          data-lugar="{{ h.identidad_lugar_origen|lower|escape }}"
+          data-search="{{ h.identidad_variante|lower|escape }} {{ h.identidad_lugar_origen|lower|escape }} {{ h.variante_anterior.marca|default:''|lower|escape }} {{ h.variante_anterior.material|default:''|lower|escape }} {{ h.objeto_del_lugar.lugar.nombre_del_lugar|lower|escape }}"
         >
           <a
             href="{% url 'detalle_historico' historico_id=h.id %}"
@@ -121,10 +121,9 @@
                       </h2>
 
                       <div class="small text-muted text-break">
-                        {{ h.objeto_del_lugar.lugar.nombre_del_lugar }}
-                        · Piso {{ h.objeto_del_lugar.lugar.piso.piso }}
-                        · {{ h.objeto_del_lugar.lugar.piso.ubicacion.ubicacion }}
+                        Origen: {{ h.identidad_lugar_origen }}
                       </div>
+                      <div class="small text-muted text-break">Lugar actual: {{ h.objeto_del_lugar.lugar|default:"Sin lugar actual" }}</div>
                     </div>
                   </div>
 
@@ -268,7 +267,7 @@
 
           <div class="mb-3">
             <label for="filtroLugar" class="form-label fw-semibold">
-              Lugar
+              Lugar de origen histórico
             </label>
 
             <select name="lugar" id="filtroLugar" form="filtrosHistoricoForm" class="form-select">
@@ -279,9 +278,7 @@
                   value="{{ lugar.id }}"
                   {% if lugar_actual == lugar.id|stringformat:'s' %}selected{% endif %}
                 >
-                  {{ lugar.nombre_del_lugar }}
-                  · {{ lugar.piso.ubicacion.ubicacion }}
-                  · Piso {{ lugar.piso.piso }}
+                  {{ lugar.etiqueta }}
                 </option>
               {% endfor %}
             </select>

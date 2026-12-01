@@ -22,21 +22,24 @@ document.addEventListener("DOMContentLoaded", function () {
     function reindexForms() {
         const forms = container.querySelectorAll(".objeto-form");
         forms.forEach(function (formElem, index) {
-            const campos = formElem.querySelectorAll("input, select, textarea, label");
+            const campos = [formElem, ...formElem.querySelectorAll("[name], [id], label, [aria-describedby]")];
             campos.forEach(function (el) {
                 if (el.name && el.name.indexOf("obj-") === 0) {
                     el.name = el.name.replace(/obj-(\d+)-/, "obj-" + index + "-");
                 }
-                if (el.id && el.id.indexOf("id_obj-") === 0) {
-                    el.id = el.id.replace(/id_obj-(\d+)-/, "id_obj-" + index + "-");
+                if (el.id) {
+                    el.id = el.id.replace(/obj-(\d+)-/g, "obj-" + index + "-");
                 }
                 if (el.htmlFor && el.htmlFor.indexOf("id_obj-") === 0) {
                     el.htmlFor = el.htmlFor.replace(/id_obj-(\d+)-/, "id_obj-" + index + "-");
                 }
+                const described = el.getAttribute('aria-describedby');
+                if (described) el.setAttribute('aria-describedby', described.replace(/obj-(\d+)-/g, 'obj-' + index + '-'));
             });
         });
         totalFormsInput.value = forms.length;
         renumerarTitulos();
+        container.closest('form')?.dispatchEvent(new Event('pvsa:filas-cambiadas'));
     }
 
     // Evita que una inserción o eliminación manual cambie índices mientras

@@ -1,9 +1,11 @@
 import json
+import logging
 from datetime import date
 from decimal import Decimal
 
 from django.contrib import messages
 from django.contrib.auth.decorators import login_required
+from django.core.exceptions import ValidationError
 from django.db import IntegrityError, OperationalError
 from django.http import HttpResponse
 from django.shortcuts import redirect, render
@@ -11,6 +13,10 @@ from django.views.decorators.http import require_http_methods
 
 from ..excel_utils import build_excel_plantilla_carga_masiva, build_excel_sectores
 from ..models import Ubicacion
+from ..servicios.previsualizacion_excel import (
+    ConflictoPrevisualizacion, confirmar_previsualizacion, preparar_previsualizacion,
+)
+
 from ..servicios.excel import (
     _norm_header,
     _clean_text,
@@ -32,6 +38,8 @@ from ..servicios.excel import (
     _split_tipo,
     import_from_rows,
 )
+
+logger = logging.getLogger(__name__)
 
 
 @login_required
@@ -57,18 +65,33 @@ def carga_masiva(request):
             if not isinstance(raw, dict):
                 raise ValueError('El contenido de la importación no es válido.')
             rows = raw.get('objetos_lugar', [])
-            result = import_from_rows(rows)
+            if request.POST.get('accion') == 'previsualizar':
+                normalized_rows, token = preparar_previsualizacion(rows, request.user.pk)
+                return render(request, 'excel/carga_masiva.html', {
+                    'step': 'preview', 'payload': {'objetos_lugar': normalized_rows},
+                    'detected': 'manual', 'version_importacion': token,
+                })
+            result = confirmar_previsualizacion(rows, request.POST.get('version_importacion', ''), request.user.pk)
             messages.success(request, f"Importación OK. Creados: {result['created']} | Actualizados: {result['updated']}")
             return redirect('carga_masiva')
+        except ConflictoPrevisualizacion as error:
+            return render(request, 'excel/carga_masiva.html', {
+                'step': 'preview', 'error': str(error), 'payload': raw,
+                'detected': 'manual', 'version_importacion': '',
+            }, status=409)
         except (IntegrityError, OperationalError) as error:
             if isinstance(error, OperationalError) and not any(causa in str(error).lower() for causa in ("locked", "deadlock", "serialize")):
                 raise
             return render(request, 'excel/carga_masiva.html', {
                 'step': 'preview', 'error': 'No se guardaron cambios: hay un registro equivalente o un guardado concurrente. Revisa los datos y vuelve a intentarlo.',
                 'payload': raw, 'detected': 'manual',
-            })
-        except Exception as e:
-            return render(request, 'excel/carga_masiva.html', {'step': 'preview', 'error': str(e), 'payload': raw if isinstance(raw, dict) else {'objetos_lugar': []}, 'detected': 'manual'})
+                'version_importacion': request.POST.get('version_importacion', ''),
+            }, status=409)
+        except (ValueError, ValidationError) as e:
+            return render(request, 'excel/carga_masiva.html', {'step': 'preview', 'error': str(e), 'payload': raw if isinstance(raw, dict) else {'objetos_lugar': []}, 'detected': 'manual', 'version_importacion': request.POST.get('version_importacion', '')})
+        except Exception:
+            logger.exception('Error inesperado al confirmar la carga Excel.')
+            return render(request, 'excel/carga_masiva.html', {'step': 'preview', 'error': 'No se pudo procesar la carga. Revisa los datos y vuelve a intentarlo.', 'payload': raw if isinstance(raw, dict) else {'objetos_lugar': []}, 'detected': 'manual', 'version_importacion': request.POST.get('version_importacion', '')})
     file_obj = request.FILES.get('archivo')
     if not file_obj:
         return render(request, 'excel/carga_masiva.html', {'step': 'upload', 'error': 'Selecciona un archivo Excel (.xlsx).'})
@@ -78,10 +101,14 @@ def carga_masiva(request):
             _normalizar_fila_importacion(r, indice, permitir_estado_legado=True)
             for indice, r in enumerate(rows, start=1)
         ]
+        normalized_rows, token = preparar_previsualizacion(normalized_rows, request.user.pk)
         payload = {'objetos_lugar': normalized_rows}
-        return render(request, 'excel/carga_masiva.html', {'step': 'preview', 'payload': payload, 'detected': detected})
-    except Exception as e:
+        return render(request, 'excel/carga_masiva.html', {'step': 'preview', 'payload': payload, 'detected': detected, 'version_importacion': token})
+    except (ValueError, ValidationError) as e:
         return render(request, 'excel/carga_masiva.html', {'step': 'upload', 'error': str(e)})
+    except Exception:
+        logger.exception('Error inesperado al procesar el archivo Excel.')
+        return render(request, 'excel/carga_masiva.html', {'step': 'upload', 'error': 'No se pudo procesar el archivo Excel. Revisa su contenido y vuelve a intentarlo.'})
 
 
 @login_required

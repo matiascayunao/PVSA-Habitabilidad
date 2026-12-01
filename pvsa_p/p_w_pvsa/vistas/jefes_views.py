@@ -79,10 +79,9 @@ def detalle_lugar_jefe(request, lugar_id):
 
 
 def _preparar_historicos(historicos, usuario):
-    origenes = dict(lugares_propios_jefe(usuario).values_list("pk", "nombre_del_lugar"))
     for historico in historicos:
         datos = historico.variante_anterior
-        historico.lugar_origen_nombre = origenes.get(datos["lugar_id"], "")
+        historico.lugar_origen_nombre = historico.identidad_lugar_origen
         try:
             historico.fecha_registro = parse_datetime(datos.get("fecha_registro", ""))
         except (TypeError, ValueError):

@@ -1,3 +1,4 @@
+from ..normalizacion import ClaveNombre, clave_nombre, nombres_equivalentes
 from django import forms
 from django.forms import ModelForm
 from ..models import CategoriaObjeto, Objeto, TipoObjeto
@@ -25,9 +26,7 @@ class CrearCategoriaObjeto(ModelForm):
         if not nombre:
             return nombre
 
-        if CategoriaObjeto.objects.filter(
-            nombre_de_categoria__iexact=nombre
-        ).exists():
+        if CategoriaObjeto.objects.alias(_pvsa_nombre=ClaveNombre('nombre_de_categoria')).filter(_pvsa_nombre=clave_nombre(nombre)).exists():
             raise forms.ValidationError(
                 "Ya existe una categoría con este nombre."
             )
@@ -60,9 +59,7 @@ class CrearObjeto(ModelForm):
         if not nombre:
             return nombre
 
-        if Objeto.objects.filter(
-            nombre_del_objeto__iexact=nombre
-        ).exists():
+        if Objeto.objects.alias(_pvsa_nombre=ClaveNombre('nombre_del_objeto')).filter(_pvsa_nombre=clave_nombre(nombre)).exists():
             raise forms.ValidationError(
                 "Ya existe un objeto con este nombre."
             )
@@ -155,7 +152,7 @@ class EditarCategoria(ModelForm):
 
         existe = (
             CategoriaObjeto.objects
-            .filter(nombre_de_categoria__iexact=nombre)
+            .alias(_pvsa_nombre=ClaveNombre('nombre_de_categoria')).filter(_pvsa_nombre=clave_nombre(nombre))
             .exclude(pk=self.instance.pk)
             .exists()
         )
@@ -194,7 +191,7 @@ class EditarObjeto(ModelForm):
 
         existe = (
             Objeto.objects
-            .filter(nombre_del_objeto__iexact=nombre)
+            .alias(_pvsa_nombre=ClaveNombre('nombre_del_objeto')).filter(_pvsa_nombre=clave_nombre(nombre))
             .exclude(pk=self.instance.pk)
             .exists()
         )

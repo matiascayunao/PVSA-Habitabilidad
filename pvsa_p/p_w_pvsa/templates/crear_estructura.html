@@ -63,9 +63,10 @@
 
   </div>
 
-  <form method="post" novalidate>
+  <form method="post" novalidate data-pvsa-form>
 
     {% csrf_token %}
+    {% include "componentes/errores_formulario.html" %}
 
     <div class="card border-0 shadow-sm rounded-4 mb-4 overflow-hidden">
 
@@ -99,9 +100,9 @@
 
         {% if form.non_field_errors %}
 
-          <div class="alert alert-danger">
+          <div class="alert alert-danger" data-pvsa-general-error>
 
-            {{ form.non_field_errors }}
+            {% include "componentes/causas_error.html" with errors=form.non_field_errors field=None %}
 
           </div>
 
@@ -121,11 +122,11 @@
 
                 <div class="col-md-6">
 
-                  <label class="form-label small text-muted mb-1">{{ form.sector_existente.label }}</label>
+                  <label class="form-label small text-muted mb-1" for="{{ form.sector_existente.id_for_label }}">{{ form.sector_existente.label }}</label>
 
                   {{ form.sector_existente }}
 
-                  {{ form.sector_existente.errors }}
+                  {% if form.sector_existente.errors %}<div class="field-error" id="{{ form.sector_existente.id_for_label }}_error">{% include "componentes/causas_error.html" with errors=form.sector_existente.errors field=form.sector_existente %}</div>{% endif %}
 
                   <div class="form-text">Selecciona un sector ya registrado.</div>
 
@@ -133,11 +134,11 @@
 
                 <div class="col-md-6">
 
-                  <label class="form-label small text-muted mb-1">{{ form.sector_nuevo.label }}</label>
+                  <label class="form-label small text-muted mb-1" for="{{ form.sector_nuevo.id_for_label }}">{{ form.sector_nuevo.label }}</label>
 
                   {{ form.sector_nuevo }}
 
-                  {{ form.sector_nuevo.errors }}
+                  {% if form.sector_nuevo.errors %}<div class="field-error" id="{{ form.sector_nuevo.id_for_label }}_error">{% include "componentes/causas_error.html" with errors=form.sector_nuevo.errors field=form.sector_nuevo %}</div>{% endif %}
 
                   <div class="form-text">O escribe el nombre de un nuevo sector.</div>
 
@@ -161,11 +162,11 @@
 
                 <div class="col-md-6">
 
-                  <label class="form-label small text-muted mb-1">{{ form.ubicacion_existente.label }}</label>
+                  <label class="form-label small text-muted mb-1" for="{{ form.ubicacion_existente.id_for_label }}">{{ form.ubicacion_existente.label }}</label>
 
                   {{ form.ubicacion_existente }}
 
-                  {{ form.ubicacion_existente.errors }}
+                  {% if form.ubicacion_existente.errors %}<div class="field-error" id="{{ form.ubicacion_existente.id_for_label }}_error">{% include "componentes/causas_error.html" with errors=form.ubicacion_existente.errors field=form.ubicacion_existente %}</div>{% endif %}
 
                   <div class="form-text">Se filtra según el sector seleccionado.</div>
 
@@ -173,11 +174,11 @@
 
                 <div class="col-md-6">
 
-                  <label class="form-label small text-muted mb-1">{{ form.ubicacion_nueva.label }}</label>
+                  <label class="form-label small text-muted mb-1" for="{{ form.ubicacion_nueva.id_for_label }}">{{ form.ubicacion_nueva.label }}</label>
 
                   {{ form.ubicacion_nueva }}
 
-                  {{ form.ubicacion_nueva.errors }}
+                  {% if form.ubicacion_nueva.errors %}<div class="field-error" id="{{ form.ubicacion_nueva.id_for_label }}_error">{% include "componentes/causas_error.html" with errors=form.ubicacion_nueva.errors field=form.ubicacion_nueva %}</div>{% endif %}
 
                   <div class="form-text">O crea una nueva ubicación dentro del sector.</div>
 
@@ -201,11 +202,11 @@
 
                 <div class="col-md-6">
 
-                  <label class="form-label small text-muted mb-1">{{ form.piso_existente.label }}</label>
+                  <label class="form-label small text-muted mb-1" for="{{ form.piso_existente.id_for_label }}">{{ form.piso_existente.label }}</label>
 
                   {{ form.piso_existente }}
 
-                  {{ form.piso_existente.errors }}
+                  {% if form.piso_existente.errors %}<div class="field-error" id="{{ form.piso_existente.id_for_label }}_error">{% include "componentes/causas_error.html" with errors=form.piso_existente.errors field=form.piso_existente %}</div>{% endif %}
 
                   <div class="form-text">Se filtra según la ubicación seleccionada.</div>
 
@@ -213,11 +214,11 @@
 
                 <div class="col-md-6">
 
-                  <label class="form-label small text-muted mb-1">{{ form.piso_nuevo.label }}</label>
+                  <label class="form-label small text-muted mb-1" for="{{ form.piso_nuevo.id_for_label }}">{{ form.piso_nuevo.label }}</label>
 
                   {{ form.piso_nuevo }}
 
-                  {{ form.piso_nuevo.errors }}
+                  {% if form.piso_nuevo.errors %}<div class="field-error" id="{{ form.piso_nuevo.id_for_label }}_error">{% include "componentes/causas_error.html" with errors=form.piso_nuevo.errors field=form.piso_nuevo %}</div>{% endif %}
 
                   <div class="form-text">O indica un nuevo número de piso.</div>
 
@@ -241,11 +242,11 @@
 
                 <div class="col-md-6">
 
-                  <label class="form-label small text-muted mb-1">{{ form.tipo_lugar_existente.label }}</label>
+                  <label class="form-label small text-muted mb-1" for="{{ form.tipo_lugar_existente.id_for_label }}">{{ form.tipo_lugar_existente.label }}</label>
 
                   {{ form.tipo_lugar_existente }}
 
-                  {{ form.tipo_lugar_existente.errors }}
+                  {% if form.tipo_lugar_existente.errors %}<div class="field-error" id="{{ form.tipo_lugar_existente.id_for_label }}_error">{% include "componentes/causas_error.html" with errors=form.tipo_lugar_existente.errors field=form.tipo_lugar_existente %}</div>{% endif %}
 
                   <div class="form-text">Al elegirlo pueden aparecer objetos habituales sugeridos.</div>
 
@@ -253,11 +254,11 @@
 
                 <div class="col-md-6">
 
-                  <label class="form-label small text-muted mb-1">{{ form.tipo_lugar_nuevo.label }}</label>
+                  <label class="form-label small text-muted mb-1" for="{{ form.tipo_lugar_nuevo.id_for_label }}">{{ form.tipo_lugar_nuevo.label }}</label>
 
                   {{ form.tipo_lugar_nuevo }}
 
-                  {{ form.tipo_lugar_nuevo.errors }}
+                  {% if form.tipo_lugar_nuevo.errors %}<div class="field-error" id="{{ form.tipo_lugar_nuevo.id_for_label }}_error">{% include "componentes/causas_error.html" with errors=form.tipo_lugar_nuevo.errors field=form.tipo_lugar_nuevo %}</div>{% endif %}
 
                   <div class="form-text">O crea una nueva variante de lugar.</div>
 
@@ -281,11 +282,11 @@
 
                 <div class="col-md-6">
 
-                  <label class="form-label small text-muted mb-1">{{ form.lugar_existente.label }}</label>
+                  <label class="form-label small text-muted mb-1" for="{{ form.lugar_existente.id_for_label }}">{{ form.lugar_existente.label }}</label>
 
                   {{ form.lugar_existente }}
 
-                  {{ form.lugar_existente.errors }}
+                  {% if form.lugar_existente.errors %}<div class="field-error" id="{{ form.lugar_existente.id_for_label }}_error">{% include "componentes/causas_error.html" with errors=form.lugar_existente.errors field=form.lugar_existente %}</div>{% endif %}
 
                   <div class="form-text">Se filtra según piso y tipo de lugar.</div>
 
@@ -293,11 +294,11 @@
 
                 <div class="col-md-6">
 
-                  <label class="form-label small text-muted mb-1">{{ form.lugar_nuevo.label }}</label>
+                  <label class="form-label small text-muted mb-1" for="{{ form.lugar_nuevo.id_for_label }}">{{ form.lugar_nuevo.label }}</label>
 
                   {{ form.lugar_nuevo }}
 
-                  {{ form.lugar_nuevo.errors }}
+                  {% if form.lugar_nuevo.errors %}<div class="field-error" id="{{ form.lugar_nuevo.id_for_label }}_error">{% include "componentes/causas_error.html" with errors=form.lugar_nuevo.errors field=form.lugar_nuevo %}</div>{% endif %}
 
                   <div class="form-text">O escribe el nombre de un nuevo lugar.</div>
 
@@ -323,7 +324,7 @@
 
                 {% if form.lugar_es_area_comun.errors %}
                   <div class="text-danger small mt-2">
-                    {{ form.lugar_es_area_comun.errors|striptags }}
+                    {% include "componentes/causas_error.html" with errors=form.lugar_es_area_comun.errors field=form.lugar_es_area_comun %}
                   </div>
                 {% endif %}
               </div>
@@ -404,17 +405,17 @@
 
         {{ objetos_formset.management_form }}
         {% if objetos_formset.non_form_errors %}
-          <div class="alert alert-danger">{{ objetos_formset.non_form_errors }}</div>
+          <div class="alert alert-danger" data-pvsa-general-error>{{ objetos_formset.non_form_errors }}</div>
         {% endif %}
 
         <div id="objetos-container">
 
           {% for f in objetos_formset %}
 
-            <div class="objeto-form object-card rounded-4 p-3 p-md-4 mb-3">
+            <div class="objeto-form object-card rounded-4 p-3 p-md-4 mb-3" id="obj-{{ forloop.counter0 }}-errores">
               {{ f.sugerencia_habitual }}
               {% if f.sugerencia_habitual.errors %}
-                <div class="alert alert-danger">{{ f.sugerencia_habitual.errors }}</div>
+                <div class="alert alert-danger" data-pvsa-general-error>{% if f.sugerencia_habitual.errors %}<div class="field-error" id="{{ f.sugerencia_habitual.id_for_label }}_error">{% include "componentes/causas_error.html" with errors=f.sugerencia_habitual.errors field=f.sugerencia_habitual %}</div>{% endif %}</div>
               {% endif %}
 
               <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-4">
@@ -451,21 +452,21 @@
 
                   <div class="col-md-6">
 
-                    <label class="form-label small text-muted mb-1">Categoría existente</label>
+                    <label class="form-label small text-muted mb-1" for="{{ f.categoria_existente.id_for_label }}">Categoría existente</label>
 
                     {{ f.categoria_existente }}
 
-                    {{ f.categoria_existente.errors }}
+                    {% if f.categoria_existente.errors %}<div class="field-error" id="{{ f.categoria_existente.id_for_label }}_error">{% include "componentes/causas_error.html" with errors=f.categoria_existente.errors field=f.categoria_existente %}</div>{% endif %}
 
                   </div>
 
                   <div class="col-md-6">
 
-                    <label class="form-label small text-muted mb-1">O crea una nueva categoría</label>
+                    <label class="form-label small text-muted mb-1" for="{{ f.categoria_nueva.id_for_label }}">O crea una nueva categoría</label>
 
                     {{ f.categoria_nueva }}
 
-                    {{ f.categoria_nueva.errors }}
+                    {% if f.categoria_nueva.errors %}<div class="field-error" id="{{ f.categoria_nueva.id_for_label }}_error">{% include "componentes/causas_error.html" with errors=f.categoria_nueva.errors field=f.categoria_nueva %}</div>{% endif %}
 
                   </div>
 
@@ -487,21 +488,21 @@
 
                   <div class="col-md-6">
 
-                    <label class="form-label small text-muted mb-1">Objeto existente</label>
+                    <label class="form-label small text-muted mb-1" for="{{ f.objeto_existente.id_for_label }}">Objeto existente</label>
 
                     {{ f.objeto_existente }}
 
-                    {{ f.objeto_existente.errors }}
+                    {% if f.objeto_existente.errors %}<div class="field-error" id="{{ f.objeto_existente.id_for_label }}_error">{% include "componentes/causas_error.html" with errors=f.objeto_existente.errors field=f.objeto_existente %}</div>{% endif %}
 
                   </div>
 
                   <div class="col-md-6">
 
-                    <label class="form-label small text-muted mb-1">O crea un nuevo objeto</label>
+                    <label class="form-label small text-muted mb-1" for="{{ f.objeto_nuevo.id_for_label }}">O crea un nuevo objeto</label>
 
                     {{ f.objeto_nuevo }}
 
-                    {{ f.objeto_nuevo.errors }}
+                    {% if f.objeto_nuevo.errors %}<div class="field-error" id="{{ f.objeto_nuevo.id_for_label }}_error">{% include "componentes/causas_error.html" with errors=f.objeto_nuevo.errors field=f.objeto_nuevo %}</div>{% endif %}
 
                   </div>
 
@@ -523,11 +524,11 @@
 
                   <div class="col-md-6">
 
-                    <label class="form-label small text-muted mb-1">Variante existente</label>
+                    <label class="form-label small text-muted mb-1" for="{{ f.tipo_objeto_existente.id_for_label }}">Variante existente</label>
 
                     {{ f.tipo_objeto_existente }}
 
-                    {{ f.tipo_objeto_existente.errors }}
+                    {% if f.tipo_objeto_existente.errors %}<div class="field-error" id="{{ f.tipo_objeto_existente.id_for_label }}_error">{% include "componentes/causas_error.html" with errors=f.tipo_objeto_existente.errors field=f.tipo_objeto_existente %}</div>{% endif %}
 
                   </div>
 
@@ -539,21 +540,21 @@
 
                       <div class="col-sm-6">
 
-                        <label class="form-label small text-muted mb-1">Marca</label>
+                        <label class="form-label small text-muted mb-1" for="{{ f.marca.id_for_label }}">Marca</label>
 
                         {{ f.marca }}
 
-                        {{ f.marca.errors }}
+                        {% if f.marca.errors %}<div class="field-error" id="{{ f.marca.id_for_label }}_error">{% include "componentes/causas_error.html" with errors=f.marca.errors field=f.marca %}</div>{% endif %}
 
                       </div>
 
                       <div class="col-sm-6">
 
-                        <label class="form-label small text-muted mb-1">Material</label>
+                        <label class="form-label small text-muted mb-1" for="{{ f.material.id_for_label }}">Material</label>
 
                         {{ f.material }}
 
-                        {{ f.material.errors }}
+                        {% if f.material.errors %}<div class="field-error" id="{{ f.material.id_for_label }}_error">{% include "componentes/causas_error.html" with errors=f.material.errors field=f.material %}</div>{% endif %}
 
                       </div>
 
@@ -579,61 +580,61 @@
 
                   <div class="col-6 col-md-3">
 
-                    <label class="form-label small text-muted mb-1">Cantidad total</label>
+                    <label class="form-label small text-muted mb-1" for="{{ f.cantidad.id_for_label }}">Cantidad total</label>
 
                     {{ f.cantidad }}
 
-                    {{ f.cantidad.errors }}
+                    {% if f.cantidad.errors %}<div class="field-error" id="{{ f.cantidad.id_for_label }}_error">{% include "componentes/causas_error.html" with errors=f.cantidad.errors field=f.cantidad %}</div>{% endif %}
 
                   </div>
 
                   <div class="col-6 col-md-3">
 
-                    <label class="form-label small text-muted mb-1">Con falla</label>
+                    <label class="form-label small text-muted mb-1" for="{{ f.cantidad_mala.id_for_label }}">Con falla</label>
 
                     {{ f.cantidad_mala }}
 
-                    {{ f.cantidad_mala.errors }}
+                    {% if f.cantidad_mala.errors %}<div class="field-error" id="{{ f.cantidad_mala.id_for_label }}_error">{% include "componentes/causas_error.html" with errors=f.cantidad_mala.errors field=f.cantidad_mala %}</div>{% endif %}
 
                   </div>
 
                   <div class="col-6 col-md-3">
 
-                    <label class="form-label small text-muted mb-1">Por revisar</label>
+                    <label class="form-label small text-muted mb-1" for="{{ f.cantidad_pendiente.id_for_label }}">Por revisar</label>
 
                     {{ f.cantidad_pendiente }}
 
-                    {{ f.cantidad_pendiente.errors }}
+                    {% if f.cantidad_pendiente.errors %}<div class="field-error" id="{{ f.cantidad_pendiente.id_for_label }}_error">{% include "componentes/causas_error.html" with errors=f.cantidad_pendiente.errors field=f.cantidad_pendiente %}</div>{% endif %}
 
                   </div>
 
                   <div class="col-6 col-md-3">
 
-                    <label class="form-label small text-muted mb-1">Mínimo operativo</label>
+                    <label class="form-label small text-muted mb-1" for="{{ f.minimo_operativo.id_for_label }}">Mínimo operativo</label>
 
                     {{ f.minimo_operativo }}
 
-                    {{ f.minimo_operativo.errors }}
+                    {% if f.minimo_operativo.errors %}<div class="field-error" id="{{ f.minimo_operativo.id_for_label }}_error">{% include "componentes/causas_error.html" with errors=f.minimo_operativo.errors field=f.minimo_operativo %}</div>{% endif %}
 
                   </div>
 
                   <div class="col-md-3">
 
-                    <label class="form-label small text-muted mb-1">Importancia</label>
+                    <label class="form-label small text-muted mb-1" for="{{ f.importancia.id_for_label }}">Importancia</label>
 
                     {{ f.importancia }}
 
-                    {{ f.importancia.errors }}
+                    {% if f.importancia.errors %}<div class="field-error" id="{{ f.importancia.id_for_label }}_error">{% include "componentes/causas_error.html" with errors=f.importancia.errors field=f.importancia %}</div>{% endif %}
 
                   </div>
 
                   <div class="col-md-9">
 
-                    <label class="form-label small text-muted mb-1">Detalle opcional</label>
+                    <label class="form-label small text-muted mb-1" for="{{ f.detalle.id_for_label }}">Detalle opcional</label>
 
                     {{ f.detalle }}
 
-                    {{ f.detalle.errors }}
+                    {% if f.detalle.errors %}<div class="field-error" id="{{ f.detalle.id_for_label }}_error">{% include "componentes/causas_error.html" with errors=f.detalle.errors field=f.detalle %}</div>{% endif %}
 
                   </div>
 
@@ -649,9 +650,9 @@
 
               {% if f.non_field_errors %}
 
-                <div class="alert alert-warning mt-3 mb-0">
+                <div class="alert alert-warning mt-3 mb-0" data-pvsa-general-error>
 
-                  {{ f.non_field_errors }}
+                  {% include "componentes/causas_error.html" with errors=f.non_field_errors field=None %}
 
                 </div>
 
@@ -665,7 +666,7 @@
 
         <div id="empty-form" class="d-none">
 
-          <div class="objeto-form object-card rounded-4 p-3 p-md-4 mb-3">
+          <div class="objeto-form object-card rounded-4 p-3 p-md-4 mb-3" id="obj-__prefix__-errores">
             {{ objetos_formset.empty_form.sugerencia_habitual }}
 
             <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-4">
@@ -702,7 +703,7 @@
 
                 <div class="col-md-6">
 
-                  <label class="form-label small text-muted mb-1">Categoría existente</label>
+                  <label class="form-label small text-muted mb-1" for="{{ objetos_formset.empty_form.categoria_existente.id_for_label }}">Categoría existente</label>
 
                   {{ objetos_formset.empty_form.categoria_existente }}
 
@@ -710,7 +711,7 @@
 
                 <div class="col-md-6">
 
-                  <label class="form-label small text-muted mb-1">O crea una nueva categoría</label>
+                  <label class="form-label small text-muted mb-1" for="{{ objetos_formset.empty_form.categoria_nueva.id_for_label }}">O crea una nueva categoría</label>
 
                   {{ objetos_formset.empty_form.categoria_nueva }}
 
@@ -734,7 +735,7 @@
 
                 <div class="col-md-6">
 
-                  <label class="form-label small text-muted mb-1">Objeto existente</label>
+                  <label class="form-label small text-muted mb-1" for="{{ objetos_formset.empty_form.objeto_existente.id_for_label }}">Objeto existente</label>
 
                   {{ objetos_formset.empty_form.objeto_existente }}
 
@@ -742,7 +743,7 @@
 
                 <div class="col-md-6">
 
-                  <label class="form-label small text-muted mb-1">O crea un nuevo objeto</label>
+                  <label class="form-label small text-muted mb-1" for="{{ objetos_formset.empty_form.objeto_nuevo.id_for_label }}">O crea un nuevo objeto</label>
 
                   {{ objetos_formset.empty_form.objeto_nuevo }}
 
@@ -766,7 +767,7 @@
 
                 <div class="col-md-6">
 
-                  <label class="form-label small text-muted mb-1">Variante existente</label>
+                  <label class="form-label small text-muted mb-1" for="{{ objetos_formset.empty_form.tipo_objeto_existente.id_for_label }}">Variante existente</label>
 
                   {{ objetos_formset.empty_form.tipo_objeto_existente }}
 
@@ -780,7 +781,7 @@
 
                     <div class="col-sm-6">
 
-                      <label class="form-label small text-muted mb-1">Marca</label>
+                      <label class="form-label small text-muted mb-1" for="{{ objetos_formset.empty_form.marca.id_for_label }}">Marca</label>
 
                       {{ objetos_formset.empty_form.marca }}
 
@@ -788,7 +789,7 @@
 
                     <div class="col-sm-6">
 
-                      <label class="form-label small text-muted mb-1">Material</label>
+                      <label class="form-label small text-muted mb-1" for="{{ objetos_formset.empty_form.material.id_for_label }}">Material</label>
 
                       {{ objetos_formset.empty_form.material }}
 
@@ -816,7 +817,7 @@
 
                 <div class="col-6 col-md-3">
 
-                  <label class="form-label small text-muted mb-1">Cantidad total</label>
+                  <label class="form-label small text-muted mb-1" for="{{ objetos_formset.empty_form.cantidad.id_for_label }}">Cantidad total</label>
 
                   {{ objetos_formset.empty_form.cantidad }}
 
@@ -824,7 +825,7 @@
 
                 <div class="col-6 col-md-3">
 
-                  <label class="form-label small text-muted mb-1">Con falla</label>
+                  <label class="form-label small text-muted mb-1" for="{{ objetos_formset.empty_form.cantidad_mala.id_for_label }}">Con falla</label>
 
                   {{ objetos_formset.empty_form.cantidad_mala }}
 
@@ -832,7 +833,7 @@
 
                 <div class="col-6 col-md-3">
 
-                  <label class="form-label small text-muted mb-1">Por revisar</label>
+                  <label class="form-label small text-muted mb-1" for="{{ objetos_formset.empty_form.cantidad_pendiente.id_for_label }}">Por revisar</label>
 
                   {{ objetos_formset.empty_form.cantidad_pendiente }}
 
@@ -840,7 +841,7 @@
 
                 <div class="col-6 col-md-3">
 
-                  <label class="form-label small text-muted mb-1">Mínimo operativo</label>
+                  <label class="form-label small text-muted mb-1" for="{{ objetos_formset.empty_form.minimo_operativo.id_for_label }}">Mínimo operativo</label>
 
                   {{ objetos_formset.empty_form.minimo_operativo }}
 
@@ -848,7 +849,7 @@
 
                 <div class="col-md-3">
 
-                  <label class="form-label small text-muted mb-1">Importancia</label>
+                  <label class="form-label small text-muted mb-1" for="{{ objetos_formset.empty_form.importancia.id_for_label }}">Importancia</label>
 
                   {{ objetos_formset.empty_form.importancia }}
 
@@ -856,7 +857,7 @@
 
                 <div class="col-md-9">
 
-                  <label class="form-label small text-muted mb-1">Detalle opcional</label>
+                  <label class="form-label small text-muted mb-1" for="{{ objetos_formset.empty_form.detalle.id_for_label }}">Detalle opcional</label>
 
                   {{ objetos_formset.empty_form.detalle }}
 
@@ -1264,11 +1265,11 @@
 
 </style>
 
-<script src="{% static 'p_w_pvsa/js/estructura_filas.js' %}"></script>
+<script src="{% static 'p_w_pvsa/js/estructura_filas.js' %}?v=20261130-r17-1"></script>
 
 <script src="{% static 'p_w_pvsa/js/estructura_objetos.js' %}"></script>
 
-<script src="{% static 'p_w_pvsa/js/estructura_habituales.js' %}"></script>
+<script src="{% static 'p_w_pvsa/js/estructura_habituales.js' %}?v=20261201-final02-1"></script>
 
 <script src="{% static 'p_w_pvsa/js/estructura_selectores.js' %}"></script>
 
@@ -1294,7 +1295,7 @@ document.addEventListener("DOMContentLoaded", function () {
 
 </script>
 
-<script src="{% static 'p_w_pvsa/js/nombres_similares.js' %}"></script>
+<script src="{% static 'p_w_pvsa/js/nombres_similares.js' %}?v=20261130-etapa4-1"></script>
 <script src="{% static 'p_w_pvsa/js/estructura_nombres.js' %}"></script>
 
 

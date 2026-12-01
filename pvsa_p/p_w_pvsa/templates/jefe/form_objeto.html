@@ -10,12 +10,13 @@
   <h1 class="h3 fw-bold mb-2">{{ titulo }}</h1>
   <p class="text-muted mb-4">Los cambios quedarán registrados con usuario, fecha y hora.</p>
 
-  <form method="post" novalidate>
+  <form method="post" novalidate data-pvsa-form>
     {% csrf_token %}
     {% for hidden in form.hidden_fields %}{{ hidden }}{% endfor %}
+    {% include "componentes/errores_formulario.html" %}
     {% if form.non_field_errors %}
-      <div class="alert alert-danger">
-        {{ form.non_field_errors }}
+      <div class="alert alert-danger" data-pvsa-general-error>
+        {% include "componentes/causas_error.html" with errors=form.non_field_errors field=None %}
         {% if form.conflicto_version %}
           <a href="{{ request.path }}" class="alert-link">Recargar valores actuales</a>
         {% endif %}
@@ -31,10 +32,10 @@
               </label>
               {{ field }}
               {% if field.errors %}
-                <div class="small text-danger mt-1">{{ field.errors|striptags }}</div>
+                <div class="field-error small text-danger mt-1" id="{{ field.id_for_label }}_error">{% include "componentes/causas_error.html" with errors=field.errors field=field %}</div>
               {% endif %}
               {% if field.help_text %}
-                <div class="form-text">{{ field.help_text }}</div>
+                <div class="form-text" id="{{ field.id_for_label }}_helptext">{{ field.help_text }}</div>
               {% endif %}
             </div>
           {% endfor %}

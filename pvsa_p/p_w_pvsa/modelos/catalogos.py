@@ -1,10 +1,16 @@
 from django.core.exceptions import ValidationError
 from django.db import models
+from ..normalizacion import ClaveNombre, NombreUnicoMixin
 
 from .estructura import TipoLugar, ClaveNormalizada, clave_normalizada
 
 
-class CategoriaObjeto(models.Model):
+class CategoriaObjeto(NombreUnicoMixin, models.Model):
+    campo_nombre = 'nombre_de_categoria'
+
+    class Meta:
+        constraints = [models.UniqueConstraint(ClaveNombre('nombre_de_categoria'), name='pvsa_categoria_nombre_unico')]
+
 
     nombre_de_categoria = models.CharField(
 
@@ -21,7 +27,12 @@ class CategoriaObjeto(models.Model):
         return self.nombre_de_categoria
 
 
-class Objeto(models.Model):
+class Objeto(NombreUnicoMixin, models.Model):
+    campo_nombre = 'nombre_del_objeto'
+
+    class Meta:
+        constraints = [models.UniqueConstraint(ClaveNombre('nombre_del_objeto'), name='pvsa_objeto_nombre_unico')]
+
 
     nombre_del_objeto = models.CharField(
 

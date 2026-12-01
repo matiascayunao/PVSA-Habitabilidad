@@ -1,3 +1,4 @@
+from ..servicios.estructura import guardar_sin_duplicados
 from django.contrib.auth.decorators import login_required
 from django.shortcuts import get_object_or_404
 from django.shortcuts import redirect
@@ -38,8 +39,8 @@ def crear_sector(request):
     }
 
     if request.method == "POST" and form.is_valid():
-        form.save()
-        return redirect("lista_sectores")
+        if guardar_sin_duplicados(form) is not None:
+            return redirect("lista_sectores")
 
     return render(
         request,
@@ -60,8 +61,8 @@ def editar_sector(request, sector_id):
 
     form = EditarSector(request.POST, instance=sector)
     if form.is_valid():
-        form.save()
-        return redirect("detalle_sector", sector_id=sector.id)
+        if guardar_sin_duplicados(form) is not None:
+            return redirect("detalle_sector", sector_id=sector.id)
     return render(
         request,
         "sector/editar_sector.html",

@@ -1,3 +1,4 @@
+from ..normalizacion import clave_nombre
 from django.contrib.auth.decorators import login_required
 from django.core.exceptions import ValidationError
 from django.db import IntegrityError, OperationalError
@@ -37,9 +38,9 @@ def _validar_repetidos_estructura(formset, lugar_existente=None):
             continue
 
         categoria_existente = datos.get("categoria_existente")
-        categoria_nueva = _clave_estructura(datos.get("categoria_nueva"))
+        categoria_nueva = clave_nombre(datos.get("categoria_nueva"))
         objeto_existente = datos.get("objeto_existente")
-        objeto_nuevo = _clave_estructura(datos.get("objeto_nuevo"))
+        objeto_nuevo = clave_nombre(datos.get("objeto_nuevo"))
         variante_existente = datos.get("tipo_objeto_existente")
 
         if variante_existente and variante_existente.pk in variantes_en_lugar:

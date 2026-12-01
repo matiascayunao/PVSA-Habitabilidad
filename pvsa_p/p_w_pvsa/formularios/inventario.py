@@ -1,10 +1,11 @@
 from django import forms
+from .cantidades import FormularioCantidadesMixin, validar_relaciones
 from django.core import signing
 from django.forms import ModelForm
 from ..models import ObjetoLugar, HistoricoObjeto
 
 
-class CrearObjetoLugar(forms.ModelForm):
+class CrearObjetoLugar(FormularioCantidadesMixin, forms.ModelForm):
     class Meta:
         model = ObjetoLugar
         fields = [
@@ -52,40 +53,10 @@ class CrearObjetoLugar(forms.ModelForm):
 
     def clean(self):
         cleaned = super().clean()
-
-        cantidad = cleaned.get("cantidad") or 0
-        cantidad_mala = cleaned.get("cantidad_mala") or 0
-        cantidad_pendiente = cleaned.get("cantidad_pendiente") or 0
-        minimo_operativo = cleaned.get("minimo_operativo")
-        if minimo_operativo is None:
-            minimo_operativo = 1
-
-        if cantidad <= 0:
-            raise forms.ValidationError("La cantidad total debe ser mayor a 0.")
-
-        if cantidad_mala < 0:
-            raise forms.ValidationError("Las unidades malas no pueden ser negativas.")
-
-        if cantidad_pendiente < 0:
-            raise forms.ValidationError("Las unidades pendientes no pueden ser negativas.")
-
-        if cantidad_mala + cantidad_pendiente > cantidad:
-            raise forms.ValidationError(
-                "La suma de unidades malas y pendientes no puede superar la cantidad total."
-            )
-
-        if minimo_operativo <= 0:
-            raise forms.ValidationError("El mínimo operativo debe ser mayor a 0.")
-
-        if minimo_operativo > cantidad:
-            raise forms.ValidationError(
-                "El mínimo operativo no puede ser mayor que la cantidad total."
-            )
-
-        return cleaned
+        return validar_relaciones(self, cleaned, '')
 
 
-class CrearHistorico(forms.ModelForm):
+class CrearHistorico(FormularioCantidadesMixin, forms.ModelForm):
     fecha_anterior = forms.DateField(
         input_formats=["%d/%m/%Y"],
         widget=forms.DateInput(
@@ -152,40 +123,10 @@ class CrearHistorico(forms.ModelForm):
 
     def clean(self):
         cleaned = super().clean()
-
-        cantidad = cleaned.get("cantidad_anterior") or 0
-        cantidad_mala = cleaned.get("cantidad_mala_anterior") or 0
-        cantidad_pendiente = cleaned.get("cantidad_pendiente_anterior") or 0
-        minimo_operativo = cleaned.get("minimo_operativo_anterior")
-        if minimo_operativo is None:
-            minimo_operativo = 1
-
-        if cantidad <= 0:
-            raise forms.ValidationError("La cantidad total anterior debe ser mayor a 0.")
-
-        if cantidad_mala < 0:
-            raise forms.ValidationError("Las unidades malas anteriores no pueden ser negativas.")
-
-        if cantidad_pendiente < 0:
-            raise forms.ValidationError("Las unidades pendientes anteriores no pueden ser negativas.")
-
-        if minimo_operativo < 1:
-            raise forms.ValidationError("El mínimo operativo anterior debe ser al menos 1.")
-
-        if cantidad_mala + cantidad_pendiente > cantidad:
-            raise forms.ValidationError(
-                "La suma de cantidad mala anterior y cantidad pendiente anterior no puede superar la cantidad total anterior."
-            )
-
-        if minimo_operativo > cantidad:
-            raise forms.ValidationError(
-                "El mínimo operativo anterior no puede ser mayor que la cantidad total anterior."
-            )
-
-        return cleaned
+        return validar_relaciones(self, cleaned, '_anterior')
 
 
-class EditarObjetoLugar(forms.ModelForm):
+class EditarObjetoLugar(FormularioCantidadesMixin, forms.ModelForm):
     SAL_VERSION = "pvsa.inventario.edicion"
     version_inventario = forms.CharField(widget=forms.HiddenInput, required=False, max_length=4096)
 
@@ -261,39 +202,10 @@ class EditarObjetoLugar(forms.ModelForm):
             )
         self.instance._estado_original_formulario = referencia
 
-        cantidad = cleaned.get("cantidad") or 0
-        cantidad_mala = cleaned.get("cantidad_mala") or 0
-        cantidad_pendiente = cleaned.get("cantidad_pendiente") or 0
-        minimo_operativo = cleaned.get("minimo_operativo")
-        if minimo_operativo is None:
-            minimo_operativo = 1
-
-        if cantidad <= 0:
-            raise forms.ValidationError("La cantidad total debe ser mayor a 0.")
-
-        if cantidad_mala < 0:
-            raise forms.ValidationError("Las unidades malas no pueden ser negativas.")
-
-        if cantidad_pendiente < 0:
-            raise forms.ValidationError("Las unidades pendientes no pueden ser negativas.")
-
-        if cantidad_mala + cantidad_pendiente > cantidad:
-            raise forms.ValidationError(
-                "La suma de unidades malas y pendientes no puede superar la cantidad total."
-            )
-
-        if minimo_operativo <= 0:
-            raise forms.ValidationError("El mínimo operativo debe ser mayor a 0.")
-
-        if minimo_operativo > cantidad:
-            raise forms.ValidationError(
-                "El mínimo operativo no puede ser mayor que la cantidad total."
-            )
-
-        return cleaned
+        return validar_relaciones(self, cleaned)
 
 
-class EditarHistorico(forms.ModelForm):
+class EditarHistorico(FormularioCantidadesMixin, forms.ModelForm):
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
         if self.instance.pk:
@@ -359,34 +271,4 @@ class EditarHistorico(forms.ModelForm):
 
     def clean(self):
         cleaned = super().clean()
-
-        cantidad = cleaned.get("cantidad_anterior") or 0
-        cantidad_mala = cleaned.get("cantidad_mala_anterior") or 0
-        cantidad_pendiente = cleaned.get("cantidad_pendiente_anterior") or 0
-        minimo_operativo = cleaned.get("minimo_operativo_anterior")
-        if minimo_operativo is None:
-            minimo_operativo = 1
-
-        if cantidad <= 0:
-            raise forms.ValidationError("La cantidad total anterior debe ser mayor a 0.")
-
-        if cantidad_mala < 0:
-            raise forms.ValidationError("Las unidades malas anteriores no pueden ser negativas.")
-
-        if cantidad_pendiente < 0:
-            raise forms.ValidationError("Las unidades pendientes anteriores no pueden ser negativas.")
-
-        if minimo_operativo < 1:
-            raise forms.ValidationError("El mínimo operativo anterior debe ser al menos 1.")
-
-        if cantidad_mala + cantidad_pendiente > cantidad:
-            raise forms.ValidationError(
-                "La suma de cantidad mala anterior y cantidad pendiente anterior no puede superar la cantidad total anterior."
-            )
-
-        if minimo_operativo > cantidad:
-            raise forms.ValidationError(
-                "El mínimo operativo anterior no puede ser mayor que la cantidad total anterior."
-            )
-
-        return cleaned
+        return validar_relaciones(self, cleaned, '_anterior')

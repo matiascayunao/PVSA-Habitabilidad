@@ -34,7 +34,7 @@ def lista_historicos(request):
     ).all()
     if lugar_id:
         try:
-            qs = qs.filter(objeto_del_lugar__lugar_id=entero_identificador(lugar_id))
+            qs = qs.filter(variante_anterior__lugar_id=entero_identificador(lugar_id))
         except ValueError:
             lugar_id = ""
 
@@ -71,7 +71,7 @@ def lista_historicos(request):
     def coincide(historico):
         lugar = historico.objeto_del_lugar.lugar
         datos = historico.variante_anterior or {}
-        texto = " ".join([historico.identidad_variante, datos.get("marca") or "",
+        texto = " ".join([historico.identidad_variante, historico.identidad_lugar_origen, datos.get("marca") or "",
                           datos.get("material") or "", lugar.nombre_del_lugar if lugar else "",
                           lugar.piso.ubicacion.ubicacion if lugar else "",
                           lugar.piso.ubicacion.sector.sector if lugar else ""])
@@ -81,8 +81,7 @@ def lista_historicos(request):
         if orden == "objeto":
             valor = normalizar(historico.identidad_variante)
         elif orden == "lugar":
-            valor = normalizar(historico.objeto_del_lugar.lugar.nombre_del_lugar
-                               if historico.objeto_del_lugar.lugar else "")
+            valor = normalizar(historico.identidad_lugar_origen)
         else:
             valor = historico.fecha_anterior.toordinal() * (1 if orden == "antiguo" else -1)
         return valor, historico.pk
@@ -90,7 +89,7 @@ def lista_historicos(request):
     historicos = sorted(filter(coincide, historicos), key=clave)
     paginator = Paginator(historicos, 50)
     pagina = paginator.get_page(request.GET.get("pagina"))
-    lugares = (
+    lugares_actuales = (
         Lugar.objects.select_related(
             "piso",
             "piso__ubicacion",
@@ -106,8 +105,12 @@ def lista_historicos(request):
 
     objetos = {}
     tipos = {}
+    lugares = {lugar.pk: {"id": lugar.pk, "etiqueta": f"{lugar.nombre_del_lugar} · {lugar.piso.ubicacion.ubicacion} · Piso {lugar.piso.piso} (datos actuales)"}
+               for lugar in lugares_actuales}
     for historico in HistoricoObjeto.objects.exclude(variante_anterior=None).order_by("pk"):
         datos = historico.variante_anterior
+        if datos.get("lugar_id") is not None:
+            lugares[datos["lugar_id"]] = {"id": datos["lugar_id"], "etiqueta": historico.identidad_lugar_origen}
         if datos.get("variante_id") is None:
             continue
         etiqueta_objeto = f"{datos['objeto']} · {datos['categoria']}"
@@ -119,6 +122,7 @@ def lista_historicos(request):
         }
     objetos = sorted(objetos.values(), key=lambda dato: dato["etiqueta"].casefold())
     tipos = sorted(tipos.values(), key=lambda dato: dato["etiqueta"].casefold())
+    lugares = sorted(lugares.values(), key=lambda dato: dato["etiqueta"].casefold())
     estados = HistoricoObjeto._meta.get_field("estado_anterior").choices
 
     return render(
