@@ -1,8 +1,8 @@
 import uuid
-from ..normalizacion import ClaveNombre, NombreUnicoMixin, clave_nombre
+from ..normalizacion import ClaveNombre, NombreUnicoMixin, clave_nombre, nombres_equivalentes
 
 from django.core.exceptions import ValidationError
-from django.db import models
+from django.db import models, transaction
 from django.db.backends.signals import connection_created
 from django.db.utils import NotSupportedError
 
@@ -58,6 +58,20 @@ class Ubicacion(models.Model):
         on_delete=models.RESTRICT,
 
     )
+
+    def clean(self):
+        super().clean()
+        if self.sector_id and self.ubicacion and nombres_equivalentes(
+            type(self).objects.filter(sector_id=self.sector_id), 'ubicacion', self.ubicacion,
+        ).exclude(pk=self.pk).exists():
+            raise ValidationError({'ubicacion': 'Ya existe una ubicación equivalente en este sector.'})
+        if self.ubicacion and type(self).objects.filter(ubicacion=self.ubicacion).exclude(pk=self.pk).exists():
+            raise ValidationError({'ubicacion': 'Ya existe una ubicación con ese nombre en otro sector; actualmente los nombres exactos deben ser únicos.'})
+
+    @transaction.atomic
+    def save(self, *args, **kwargs):
+        self.clean()
+        return super().save(*args, **kwargs)
 
     def __str__(self):
 
@@ -211,9 +225,7 @@ class Lugar(models.Model):
 
     def clean(self):
         super().clean()
-        if self.piso_id and type(self).objects.annotate(
-            _nombre=ClaveNormalizada("nombre_del_lugar"),
-        ).filter(piso_id=self.piso_id, _nombre=clave_normalizada(self.nombre_del_lugar)).exclude(pk=self.pk).exists():
+        if self.piso_id and nombres_equivalentes(type(self).objects.filter(piso_id=self.piso_id), 'nombre_del_lugar', self.nombre_del_lugar).exclude(pk=self.pk).exists():
             raise ValidationError({"nombre_del_lugar": "Ya existe un lugar con este nombre en el piso seleccionado."})
 
     def save(self, *args, **kwargs):

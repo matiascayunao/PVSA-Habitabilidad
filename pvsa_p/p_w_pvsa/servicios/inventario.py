@@ -1,7 +1,6 @@
 from ..normalizacion import ClaveNombre, clave_nombre, nombres_equivalentes
 from django.core.exceptions import ValidationError
 from django.db import IntegrityError, transaction
-from ..modelos.estructura import ClaveNormalizada, clave_normalizada
 
 from ..models import CategoriaObjeto, Objeto, TipoObjeto
 from .identificadores import entero_identificador
@@ -65,9 +64,12 @@ def obtener_o_crear_variante(*, objeto, categoria, objeto_nuevo_nombre, categori
             categoria = CategoriaObjeto.objects.create(nombre_de_categoria=categoria_nueva_nombre)
         objeto = Objeto.objects.create(nombre_del_objeto=objeto_nuevo_nombre, objeto_categoria=categoria)
     tipos_qs = TipoObjeto.objects.annotate(
-        _marca=ClaveNormalizada('marca'), _material=ClaveNormalizada('material'),
-    ).filter(objeto=objeto, _marca=clave_normalizada(marca), _material=clave_normalizada(material))
-    tipo_objeto = tipos_qs.first()
+        _marca=ClaveNombre('marca'), _material=ClaveNombre('material'),
+    ).filter(objeto=objeto, _marca=clave_nombre(marca), _material=clave_nombre(material))
+    candidatas = list(tipos_qs[:2])
+    if len(candidatas) > 1:
+        raise ValidationError('Hay varias variantes equivalentes. Revisa los duplicados antes de guardar.')
+    tipo_objeto = candidatas[0] if candidatas else None
     if tipo_objeto is None:
         try:
             with transaction.atomic():

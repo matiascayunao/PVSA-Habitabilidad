@@ -16,7 +16,7 @@ from ..models import (
 
 
 def _clave_estructura(valor):
-    return ' '.join((valor or '').split()).casefold()
+    return clave_nombre(valor)
 
 
 def guardar_sin_duplicados(form, guardar=None):
@@ -26,6 +26,8 @@ def guardar_sin_duplicados(form, guardar=None):
             return resultado if resultado is not None else form.instance
     except IntegrityError:
         form.add_error(None, "No se guardaron cambios: existe un registro equivalente o se produjo un conflicto de integridad.")
+    except ValidationError as error:
+        form.add_error(None, 'No se guardaron cambios: ' + '; '.join(error.messages))
     except OperationalError as error:
         if not any(causa in str(error).lower() for causa in ("locked", "deadlock", "serialize")):
             raise
@@ -92,9 +94,12 @@ def crear_estructura_con_inventario(cd, filas):
                 clave_variante = (objeto.pk, _clave_estructura(marca), _clave_estructura(material))
                 tipo_objeto = variantes_creadas.get(clave_variante)
                 if tipo_objeto is None:
-                    tipo_objeto = next((variante for variante in TipoObjeto.objects.filter(objeto=objeto)
+                    candidatas = [variante for variante in TipoObjeto.objects.filter(objeto=objeto)
                         if _clave_estructura(variante.marca) == _clave_estructura(marca)
-                        and _clave_estructura(variante.material) == _clave_estructura(material)), None)
+                        and _clave_estructura(variante.material) == _clave_estructura(material)]
+                    if len(candidatas) > 1:
+                        raise ValidationError('Hay varias variantes equivalentes. Revisa los duplicados antes de guardar.')
+                    tipo_objeto = candidatas[0] if candidatas else None
                     if tipo_objeto is None:
                         tipo_objeto = TipoObjeto.objects.create(objeto=objeto, marca=marca, material=material)
                     variantes_creadas[clave_variante] = tipo_objeto

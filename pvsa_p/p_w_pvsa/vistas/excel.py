@@ -72,7 +72,7 @@ def carga_masiva(request):
                     'detected': 'manual', 'version_importacion': token,
                 })
             result = confirmar_previsualizacion(rows, request.POST.get('version_importacion', ''), request.user.pk)
-            messages.success(request, f"Importación OK. Creados: {result['created']} | Actualizados: {result['updated']}")
+            messages.success(request, f"Importación OK. Creados: {result['created']} | Actualizados: {result['updated']} | Sin cambios: {result['unchanged']}")
             return redirect('carga_masiva')
         except ConflictoPrevisualizacion as error:
             return render(request, 'excel/carga_masiva.html', {

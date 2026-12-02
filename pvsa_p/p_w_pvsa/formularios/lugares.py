@@ -62,21 +62,8 @@ class CrearLugar(ModelForm):
         if not nombre or not piso:
             return cleaned
 
-        nombre_normalizado = nombre.casefold()
-
-        existentes = Lugar.objects.filter(piso=piso)
-
-        for existente in existentes:
-            nombre_existente = " ".join(
-                (existente.nombre_del_lugar or "").split()
-            ).casefold()
-
-            if nombre_existente == nombre_normalizado:
-                self.add_error(
-                    "nombre_del_lugar",
-                    "Ya existe un lugar con este nombre en el piso seleccionado.",
-                )
-                break
+        if nombres_equivalentes(Lugar.objects.filter(piso=piso), 'nombre_del_lugar', nombre).exists():
+            self.add_error('nombre_del_lugar', 'Ya existe un lugar con este nombre en el piso seleccionado.')
 
         return cleaned
 

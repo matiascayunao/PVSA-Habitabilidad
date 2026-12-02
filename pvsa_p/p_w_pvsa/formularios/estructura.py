@@ -58,24 +58,14 @@ class CrearUbicacion(ModelForm):
 
     def clean_ubicacion(self):
         nombre = _normalizar_nombre(self.cleaned_data.get("ubicacion"))
-
-        if not nombre:
-            return nombre
-
-        existente = (
-            Ubicacion.objects
-            .select_related("sector")
-            .filter(ubicacion__iexact=nombre)
-            .first()
-        )
-
-        if existente:
-            raise forms.ValidationError(
-                f'Ya existe la ubicación "{existente.ubicacion}" '
-                f'en el sector "{existente.sector.sector}".'
-            )
-
         return nombre
+
+    def clean(self):
+        cleaned = super().clean()
+        nombre, sector = cleaned.get('ubicacion'), cleaned.get('sector')
+        if nombre and sector and nombres_equivalentes(Ubicacion.objects.filter(sector=sector), 'ubicacion', nombre).exists():
+            self.add_error('ubicacion', 'Ya existe una ubicación equivalente en este sector.')
+        return cleaned
 
 
 class CrearPiso(ModelForm):
@@ -165,9 +155,8 @@ class EditarUbicacion(ModelForm):
             return nombre
 
         existente = (
-            Ubicacion.objects
+            nombres_equivalentes(Ubicacion.objects.filter(sector_id=self.instance.sector_id), 'ubicacion', nombre)
             .select_related("sector")
-            .filter(ubicacion__iexact=nombre)
             .exclude(pk=self.instance.pk)
             .first()
         )
@@ -411,9 +400,8 @@ class EstructuraCompletaForm(forms.Form):
         ubicacion_nueva = cleaned.get("ubicacion_nueva")
         if ubicacion_nueva:
             existente = (
-                Ubicacion.objects
+                nombres_equivalentes(Ubicacion.objects.filter(sector=cleaned.get('sector_existente')), 'ubicacion', ubicacion_nueva)
                 .select_related("sector")
-                .filter(ubicacion__iexact=ubicacion_nueva)
                 .first()
             )
             if existente:
@@ -421,6 +409,11 @@ class EstructuraCompletaForm(forms.Form):
                     "ubicacion_nueva",
                     f"Ya existe esta ubicación en el sector {existente.sector.sector}. "
                     "Selecciónala como existente.",
+                )
+            elif Ubicacion.objects.filter(ubicacion=ubicacion_nueva).exists():
+                self.add_error(
+                    "ubicacion_nueva",
+                    "Ya existe una ubicación con ese nombre en otro sector; actualmente los nombres exactos deben ser únicos.",
                 )
 
         piso_nuevo = cleaned.get("piso_nuevo")
@@ -464,10 +457,7 @@ class EstructuraCompletaForm(forms.Form):
                 )
 
         if lugar_nuevo and piso_existente:
-            if Lugar.objects.filter(
-                piso=piso_existente,
-                nombre_del_lugar__iexact=lugar_nuevo,
-            ).exists():
+            if nombres_equivalentes(Lugar.objects.filter(piso=piso_existente), 'nombre_del_lugar', lugar_nuevo).exists():
                 self.add_error(
                     "lugar_nuevo",
                     "Ya existe un lugar con este nombre en el piso seleccionado.",

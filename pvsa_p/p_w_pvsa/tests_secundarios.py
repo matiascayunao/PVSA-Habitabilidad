@@ -447,7 +447,7 @@ class UnicodeSecundarioTests(DatosPrioritarios, TestCase):
         self.categoria.nombre_de_categoria = 'Straße'; self.categoria.save()
         self.objeto.nombre_del_objeto = 'Estación Ñ'; self.objeto.save()
         result = import_from_rows([self.fila(sector='A\u0301REA Ñ', tipo_de_lugar='CAFE\u0301', categoria='STRASSE', objeto='ESTACIO\u0301N Ñ')])
-        self.assertEqual(result, {'created':0, 'updated':1})
+        self.assertEqual(result, {'created':0, 'updated':1, 'unchanged':0})
         self.assertEqual((Sector.objects.count(), TipoLugar.objects.count(), CategoriaObjeto.objects.count(), Objeto.objects.count()), (2,1,1,1))
 
     def test_colision_entre_validacion_y_guardado_no_es_error_500(self):

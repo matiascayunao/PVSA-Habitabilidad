@@ -250,7 +250,7 @@ class ExcelPrioritarioTests(DatosPrioritarios, TestCase):
         filas = [self.fila(), self.fila(marca='Marca B', material='Madera'),
                  self.fila(lugar=self.vacio.nombre_del_lugar), self.fila(objeto='Mesa QA')]
         resultado = import_from_rows(filas)
-        self.assertEqual(resultado, {'created': 3, 'updated': 1})
+        self.assertEqual(resultado, {'created': 3, 'updated': 1, 'unchanged': 0})
         self.assertEqual(ObjetoLugar.objects.count(), 5)
         connection.check_constraints()
 
@@ -262,6 +262,30 @@ class ExcelPrioritarioTests(DatosPrioritarios, TestCase):
         import_from_rows([self.fila(marca='Sin marca', material='Sin material', cantidad=14)])
         self.assertEqual(ObjetoLugar.objects.get(pk=identificador).cantidad, 14)
 
+    def test_resolucion_prioriza_atributos_exactos_sobre_etiquetas(self):
+        from .servicios.excel import planificar_importacion
+        vacia = TipoObjeto.objects.create(objeto=self.objeto, marca=None, material=None)
+        literal = TipoObjeto.objects.create(objeto=self.objeto, marca='Sin marca', material='Sin material')
+        filas, estados = planificar_importacion([
+            self.fila(marca='', material=''), self.fila(marca='Sin marca', material='Sin material'),
+        ])
+        self.assertEqual([fila['_variante'].pk for fila in filas], [vacia.pk, literal.pk])
+        self.assertNotEqual(estados[0]['destino'], estados[1]['destino'])
+
+    def test_resolucion_rechaza_varias_coincidencias_unicode(self):
+        from .servicios.excel import planificar_importacion
+        TipoObjeto.objects.create(objeto=self.objeto, marca='Café', material='Acero')
+        TipoObjeto.objects.create(objeto=self.objeto, marca='Cafe\u0301', material='Acero')
+        with self.assertRaisesRegex(ValueError, 'varias variantes equivalentes'):
+            planificar_importacion([self.fila(marca='CAFÉ', material='Acero')])
+
+    def test_resolucion_rechaza_sustituciones_ambiguas(self):
+        from .servicios.excel import planificar_importacion
+        TipoObjeto.objects.create(objeto=self.objeto, marca='Sin marca', material=None)
+        TipoObjeto.objects.create(objeto=self.objeto, marca=None, material='Sin material')
+        with self.assertRaisesRegex(ValueError, 'varias variantes equivalentes'):
+            planificar_importacion([self.fila(marca='', material='')])
+
     def test_carga_parcialmente_invalida_no_modifica_nada(self):
         antes = self.cantidades()
         with self.assertRaises(ValueError):
@@ -272,10 +296,66 @@ class ExcelPrioritarioTests(DatosPrioritarios, TestCase):
     def test_conflicto_semantico_no_deja_catalogos_ni_historicos(self):
         antes = self.cantidades()
         with self.assertRaises(ValueError):
-            import_from_rows([self.fila(), self.fila(sector='Sector incorrecto')])
+            import_from_rows([self.fila(), self.fila(tipo_de_lugar='Tipo incorrecto')])
         self.assertEqual(self.cantidades(), antes)
-        self.assertFalse(Sector.objects.filter(sector='Sector incorrecto').exists())
+        self.assertFalse(TipoLugar.objects.filter(tipo_de_lugar='Tipo incorrecto').exists())
         self.assertFalse(HistoricoObjeto.objects.exists())
+
+    def test_importacion_sin_cambios_no_guarda_ni_actualiza(self):
+        fecha = self.inventario.fecha
+        with patch.object(ObjetoLugar, 'save', autospec=True) as guardar:
+            resultado = import_from_rows([self.fila(cantidad=10), self.fila(cantidad=10)])
+            guardar.assert_not_called()
+        self.inventario.refresh_from_db()
+        self.assertEqual(resultado, {'created': 0, 'updated': 0, 'unchanged': 1})
+        self.assertEqual(self.inventario.fecha, fecha)
+        self.assertFalse(HistoricoObjeto.objects.exists())
+
+    def test_ubicacion_equivalente_y_unicode_reutiliza_destino(self):
+        self.ubicacion.ubicacion = 'Edificio Café'
+        self.ubicacion.save()
+        resultado = import_from_rows([self.fila(ubicacion='  EDIFICIO  CAFE\u0301  ', cantidad=12)])
+        self.inventario.refresh_from_db()
+        self.assertEqual(resultado, {'created': 0, 'updated': 1, 'unchanged': 0})
+        self.assertEqual(self.inventario.cantidad, 12)
+        self.assertEqual(Ubicacion.objects.filter(sector=self.sector).count(), 1)
+
+    def test_ubicacion_ambigua_rechaza_toda_la_importacion(self):
+        Ubicacion.objects.bulk_create([Ubicacion(sector=self.sector, ubicacion=' EDIFICIO QA ')])
+        with self.assertRaisesRegex(ValueError, 'más de un destino equivalente'):
+            import_from_rows([self.fila(), self.fila(lugar='Nuevo QA')])
+        self.inventario.refresh_from_db()
+        self.assertEqual(self.inventario.cantidad, 10)
+        self.assertFalse(Lugar.objects.filter(nombre_del_lugar='Nuevo QA').exists())
+        self.assertFalse(HistoricoObjeto.objects.exists())
+
+    def test_misma_ubicacion_en_otro_sector_se_rechaza_con_mensaje(self):
+        with self.assertRaisesRegex(ValueError, 'otro sector'):
+            import_from_rows([self.fila(sector=self.sector_b.sector)])
+        self.assertEqual(Ubicacion.objects.filter(ubicacion=self.ubicacion.ubicacion).count(), 1)
+
+    def test_nombres_equivalentes_de_lugar_y_variante_se_reutilizan(self):
+        self.origen.nombre_del_lugar = 'Sala Café'
+        self.origen.save()
+        self.variante.marca = 'Marca Café'
+        self.variante.save()
+        resultado = import_from_rows([self.fila(lugar=' SALA CAFE\u0301 ', marca=' MARCA CAFE\u0301 ')])
+        self.inventario.refresh_from_db()
+        self.assertEqual(resultado, {'created': 0, 'updated': 1, 'unchanged': 0})
+        self.assertEqual((self.inventario.lugar_id, self.inventario.tipo_de_objeto_id), (self.origen.pk, self.variante.pk))
+
+    def test_carga_mixta_y_duplicados_identicos_cuentan_destinos(self):
+        resultado = import_from_rows([
+            self.fila(cantidad=10), self.fila(cantidad=12, marca='Marca B', material='Madera'),
+            self.fila(cantidad=12, marca='Marca B', material='Madera'), self.fila(cantidad=8, lugar=self.vacio.nombre_del_lugar),
+        ])
+        self.assertEqual(resultado, {'created': 2, 'updated': 0, 'unchanged': 1})
+
+    def test_categorias_o_tipos_contradictorios_no_crean_estructura(self):
+        with self.assertRaisesRegex(ValueError, 'tipos de lugar contradictorios'):
+            import_from_rows([self.fila(lugar='Nuevo QA', tipo_de_lugar='Tipo A'),
+                              self.fila(lugar='Nuevo QA', tipo_de_lugar='Tipo B')])
+        self.assertFalse(Lugar.objects.filter(nombre_del_lugar='Nuevo QA').exists())
 
     def test_vista_previa_antigua_no_sobrescribe_veinte(self):
         filas, token = self.previsualizar([self.fila()])

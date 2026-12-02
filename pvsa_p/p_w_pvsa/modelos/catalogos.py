@@ -1,8 +1,8 @@
 from django.core.exceptions import ValidationError
 from django.db import models
-from ..normalizacion import ClaveNombre, NombreUnicoMixin
+from ..normalizacion import ClaveNombre, NombreUnicoMixin, clave_nombre
 
-from .estructura import TipoLugar, ClaveNormalizada, clave_normalizada
+from .estructura import TipoLugar, ClaveNormalizada
 
 
 class CategoriaObjeto(NombreUnicoMixin, models.Model):
@@ -112,10 +112,10 @@ class TipoObjeto(models.Model):
     def clean(self):
         super().clean()
         if self.objeto_id and type(self).objects.annotate(
-            _marca=ClaveNormalizada("marca"), _material=ClaveNormalizada("material"),
+            _marca=ClaveNombre("marca"), _material=ClaveNombre("material"),
         ).filter(
-            objeto_id=self.objeto_id, _marca=clave_normalizada(self.marca),
-            _material=clave_normalizada(self.material),
+            objeto_id=self.objeto_id, _marca=clave_nombre(self.marca),
+            _material=clave_nombre(self.material),
         ).exclude(pk=self.pk).exists():
             raise ValidationError("Esta variante ya existe para el objeto seleccionado.")
 
