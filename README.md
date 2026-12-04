@@ -1,758 +1,307 @@
 # PVSA — Sistema de Gestión de Habitabilidad e Inventarios
 
-PVSA es una aplicación web desarrollada para centralizar y facilitar la gestión de habitabilidad, inventarios e incidencias de las instalaciones portuarias.
+PVSA es una aplicación web para la gestión de habitabilidad de instalaciones portuarias. Permite administrar la distribución de los espacios físicos, los inventarios de mobiliario y equipamiento, su estado de operatividad y las incidencias asociadas a cada lugar.
 
-El proyecto surge de la necesidad de reemplazar una administración basada principalmente en planillas Excel por un sistema que permita mantener la información organizada, actualizada y disponible para las personas responsables.
+El proyecto nace de la necesidad de centralizar información que anteriormente se administraba mediante planillas Excel. La carga y exportación de archivos Excel se mantienen como parte del sistema, principalmente para el registro inicial, la actualización masiva y la consulta de información fuera de la aplicación.
 
-PVSA permite registrar espacios físicos, administrar sus inventarios, conocer el estado de los objetos, conservar históricos, gestionar incidencias y analizar la información mediante un resumen general con indicadores y gráficos.
+El sistema está desarrollado con Python, Django, HTML, CSS y JavaScript. Utiliza SQLite en el entorno de desarrollo, openpyxl para el procesamiento de archivos Excel, Pillow para el manejo de imágenes y qrcode para la generación de códigos QR.
 
-El sistema está desarrollado con **Python, Django, HTML, CSS y JavaScript**, y utiliza SQLite como base de datos en el entorno de desarrollo.
+## Instalación y ejecución local
 
----
+### Requisitos
 
-# 1. Instalación
-
-## 1.1. Requisitos básicos
-
-Para ejecutar PVSA en un equipo Windows se necesita:
-
-- Python compatible con las dependencias del proyecto.
-- Los archivos del proyecto.
-- Una terminal PowerShell o CMD.
-- Conexión a Internet para instalar las bibliotecas.
+- Python compatible con Django y las dependencias declaradas en `requirements.txt`.
+- Una copia del repositorio.
+- PowerShell o CMD en Windows.
 - Un navegador web actualizado.
 
-Para comprobar Python, ejecutar:
-
-```powershell
-py --version
-```
-
-Para verificar que pip está disponible:
-
-```powershell
-py -m pip --version
-```
-
-No es obligatorio utilizar Visual Studio Code para ejecutar PVSA.
-
-## 1.2. Instalación de dependencias y ejecución
-
-Existen dos alternativas para instalar las bibliotecas necesarias. **Solo se debe utilizar una de ellas.**
-
-### Opción A — Instalación manual
-
-Desde la carpeta principal del proyecto, ejecutar:
-
-```powershell
-py -m pip install Django==6.0.10 django-axes==9.0.0 django-nested-admin==4.1.6 openpyxl==3.1.5 Pillow==13.0.0 qrcode==8.2 tzdata==2026.2 sqlparse==0.6.1
-```
-
-Este comando instala las dependencias utilizadas por PVSA sin necesidad de leer `requirements.txt`.
-
-### Opción B — Instalación mediante requirements.txt
-
-Desde la carpeta que contiene `requirements.txt`, ejecutar:
-
-```powershell
-py -m pip install -r requirements.txt
-```
-
-Python instalará automáticamente las dependencias declaradas en el archivo.
-
-### Comprobar la instalación
-
-Después de cualquiera de las dos opciones:
-
-```powershell
-py -m pip check
-```
-
-Si las dependencias están correctamente instaladas, el comando no debería informar conflictos.
-
-### Ejecutar PVSA
-
-Entrar en la carpeta que contiene `manage.py`:
+Desde la carpeta raíz del proyecto, instalar las dependencias en un entorno virtual:
 
 ```powershell
 cd pvsa_p
+py -m venv .venv
+.\.venv\Scripts\python.exe -m pip install -r ..\requirements.txt
 ```
 
-Iniciar el servidor local:
+Si ya existe un entorno virtual con las dependencias instaladas, no es necesario volver a crearlo.
+
+Para una instalación nueva, configurar primero las variables de entorno necesarias. A continuación, preparar la base de datos y crear la cuenta administrativa inicial:
 
 ```powershell
-py manage.py runserver
+.\.venv\Scripts\python.exe manage.py migrate
+.\.venv\Scripts\python.exe manage.py createsuperuser
 ```
 
-Abrir en el navegador:
+Estos pasos corresponden a una instalación nueva. Si se dispone de una base de datos existente, se debe revisar su configuración y el estado de las migraciones antes de efectuar cambios. No es necesario crear nuevamente los usuarios al iniciar el sistema.
 
-**http://127.0.0.1:8000/**
+### Inicio del servidor
 
-Una vez realizada la instalación inicial, el arranque habitual consiste únicamente en ejecutar:
+Desde la carpeta `pvsa_p`, ejecutar:
 
 ```powershell
-py manage.py runserver
+.\.venv\Scripts\python.exe manage.py runserver
 ```
 
-**Importante:** en una instalación completamente nueva, el responsable técnico debe configurar previamente las variables de entorno y la seguridad, preparar la base de datos mediante las migraciones de Django y crear la primera cuenta administrativa. Estos procedimientos no deben repetirse en cada inicio ni aplicarse indiscriminadamente sobre bases de datos restauradas.
+Con el entorno virtual activado, también se puede utilizar `py manage.py runserver`.
 
-`runserver` corresponde al entorno de desarrollo. La instalación empresarial requiere un servidor de aplicación apropiado.
+La aplicación queda disponible en <http://127.0.0.1:8000/>.
 
----
+No se requiere Visual Studio Code para ejecutar el proyecto. El servidor `runserver` es de desarrollo y no debe utilizarse como servidor de producción.
 
-# 2. ¿Qué es PVSA y cómo funciona?
+## Funcionamiento
 
-## 2.1. Propósito del sistema
+### Estructura de las instalaciones
 
-Las instalaciones portuarias están compuestas por diferentes sectores, edificios, oficinas, salas, baños, comedores, vestidores y otras dependencias.
-
-Cada espacio puede contener mobiliario, equipamiento y elementos que necesitan ser registrados, inspeccionados y mantenidos en condiciones adecuadas.
-
-Cuando esta información se administra únicamente mediante planillas Excel, pueden presentarse dificultades para:
-
-- Identificar dónde se encuentra cada elemento.
-- Conocer las cantidades existentes en cada lugar.
-- Detectar objetos dañados o pendientes de revisión.
-- Mantener información actualizada.
-- Consultar modificaciones anteriores.
-- Organizar las responsabilidades entre departamentos.
-- Registrar problemas detectados en los espacios.
-- Obtener una visión general del estado de las instalaciones.
-
-**PVSA centraliza esta información en una aplicación web y permite administrarla desde un único sistema.**
-
-Su usuario principal es el **Encargado de habitabilidad**, quien supervisa la información general y realiza las tareas habituales de gestión.
-
-Opcionalmente, la organización puede incorporar jefes de departamento para que mantengan actualizados los inventarios de sus propios espacios.
-
-## 2.2. Estructura de las instalaciones
-
-PVSA organiza los espacios mediante una jerarquía de cuatro niveles:
+Los espacios físicos se organizan mediante la siguiente jerarquía:
 
 ```text
 Sector
-  └── Ubicación
-        └── Piso
-              └── Lugar
+└── Ubicación
+    └── Piso
+        └── Lugar
 ```
 
-### Sector
+Un sector agrupa instalaciones o dependencias. Cada ubicación contiene uno o más pisos, en los que se registran los lugares específicos, como oficinas, baños, vestidores, comedores, salas de reuniones, bodegas o salas técnicas.
 
-Representa una división general de las instalaciones portuarias.
+Cada lugar tiene un tipo asociado, puede clasificarse como área común y dispone de su propio inventario y configuración QR. Los lugares pueden registrarse sin inventario y completarse posteriormente.
 
-### Ubicación
+Los sectores, ubicaciones, pisos, tipos de lugar y lugares se administran desde sus respectivos módulos. Los selectores dependientes mantienen la relación entre los distintos niveles de la estructura y se actualizan al cambiar la selección superior.
 
-Corresponde a una instalación o dependencia perteneciente a un sector.
+### Catálogos e inventarios
 
-### Piso
+Los catálogos organizan los elementos mediante categorías, objetos y variantes. Una variante identifica las características de un objeto, entre ellas su marca y material. La marca y el material son opcionales; la asociación con una variante es obligatoria para registrar un inventario.
 
-Permite organizar los distintos niveles de una ubicación.
+Cada registro de inventario contiene la siguiente información:
 
-### Lugar
+- Lugar, categoría, objeto y variante.
+- Cantidad total, unidades con fallas y unidades pendientes de revisión.
+- Mínimo operativo e importancia (Baja, Media o Alta).
+- Condición, porcentaje de operatividad, detalle y fecha.
 
-Representa el espacio físico específico donde se administra el inventario.
+Las unidades en funcionamiento se obtienen a partir del total, descontando las unidades con fallas y pendientes. Las cantidades deben ser enteras y válidas, la suma de fallas y pendientes no puede superar el total y el mínimo operativo debe estar dentro del rango permitido.
 
-Un lugar puede ser:
+No se permite registrar más de una vez la misma variante en un mismo lugar. Las validaciones se realizan tanto en los formularios como en el servidor.
 
-- Baño.
-- Comedor.
-- Vestidor.
-- Oficina.
-- Sala de reuniones.
-- Bodega.
-- Sala técnica.
-- Otra dependencia registrada.
+La búsqueda de nombres y las comprobaciones de duplicados consideran mayúsculas, minúsculas, espacios y representaciones Unicode equivalentes. No se eliminan las diferencias reales entre caracteres acentuados y no acentuados: `Cafe` y `Café`, por ejemplo, pueden representar nombres distintos.
 
-Los tipos de lugar se administran mediante los catálogos de PVSA.
+La resolución de ubicaciones durante una importación considera el sector correspondiente. Se mantiene la restricción de unicidad global del nombre exacto de ubicación en el esquema actual. Si esa restricción impide una creación o existen varios destinos equivalentes, la operación se rechaza sin seleccionar una ubicación arbitrariamente.
 
-### Ejemplo de organización
+### Registro completo y objetos habituales
 
-```text
-Sector Administrativo
-│
-└── Edificio de Oficinas
-    │
-    ├── Piso 1
-    │   ├── Oficina de Recursos Humanos
-    │   ├── Sala de Reuniones
-    │   └── Baño
-    │
-    └── Piso 2
-        ├── Oficina de Informática
-        ├── Sala Técnica
-        └── Comedor
-```
+El módulo Registro completo permite registrar la estructura de un lugar y sus inventarios en un mismo formulario. Se pueden utilizar entidades existentes o incorporar nuevas cuando corresponda, evitando repetir la creación de catálogos y estructuras.
 
-Este ejemplo es ilustrativo. Los nombres reales dependen de la estructura registrada por la organización.
+Los objetos habituales se configuran por tipo de lugar y se utilizan como sugerencias al registrar inventarios. La configuración admite variantes, importancia y orden; las sugerencias pueden complementarse con los habituales virtuales disponibles en el sistema.
 
-Cada lugar puede tener un inventario propio, una clasificación como área común y una configuración de acceso mediante código QR.
+Un registro completo puede combinar varios habituales con objetos agregados manualmente. Antes de guardar, se pueden ajustar las cantidades, los mínimos operativos y la importancia de cada fila, así como retirar los elementos que no correspondan al lugar.
 
-## 2.3. Gestión de inventarios
+Las filas sugeridas conservan la importancia configurada y se comprueba que las variantes no estén repetidas. Cuando se detectan datos inválidos, el formulario conserva los valores introducidos y presenta los errores junto a los campos o filas afectados. El resumen de validación permite localizar los errores sin repetir innecesariamente los mensajes.
 
-Los inventarios permiten conocer qué elementos existen en cada lugar y en qué condiciones se encuentran.
+### Operatividad
 
-Para cada registro, PVSA contempla información como:
+La operatividad se calcula a partir de las cantidades registradas y las reglas de mínimo operativo. Las unidades pendientes de revisión aportan el equivalente a 0,5 unidades funcionales. La importancia de cada inventario interviene en la ponderación del resultado del lugar.
 
-- Objeto y categoría.
-- Variante, marca o material, cuando corresponda.
-- Cantidad total.
-- Unidades con fallas.
-- Unidades pendientes de revisión.
-- Mínimos operativos.
-- Importancia.
-- Estado de operatividad.
-- Observaciones.
+La clasificación utilizada en los filtros de inventario es:
 
-### Ejemplo
+| Condición | Operatividad |
+| --- | --- |
+| Crítico | Inferior al 50 % |
+| Requiere atención | Desde el 50 % hasta menos del 80 % |
+| Operativo | Desde el 80 % |
 
-Una oficina tiene ocho sillas.
+Según la regla de negocio vigente, un lugar sin inventarios tiene una operatividad del 100 %. Esto representa el valor asignado por el sistema en ausencia de inventarios y no una inspección que certifique el estado físico del lugar.
 
-De esas ocho unidades:
+### Históricos y actualización de inventarios
 
-- Cinco funcionan correctamente.
-- Dos presentan fallas.
-- Una está pendiente de revisión.
+Los cambios relevantes de inventario generan registros históricos con los valores anteriores. Esto permite consultar la evolución de cantidades, condiciones, mínimos, importancia y demás antecedentes conservados por el sistema. Los traslados también mantienen la trazabilidad correspondiente.
 
-PVSA permite registrar estas cantidades y reflejar su estado en los resúmenes correspondientes.
+Los históricos incluyen opciones de búsqueda, filtrado, ordenamiento y paginación. La consulta conserva la identidad histórica de los registros y de sus variantes. La eliminación ordinaria de inventarios con históricos asociados está restringida por las reglas de integridad.
 
-De esta forma, el encargado de habitabilidad puede identificar qué elementos requieren atención sin revisar manualmente diversas planillas.
+Las funciones administrativas de edición y eliminación de históricos están disponibles para los perfiles administrativos autorizados, sujetas a las restricciones del sistema. Las jefaturas solo pueden consultar los históricos de sus lugares autorizados y no tienen permisos para editarlos ni eliminarlos.
 
-## 2.4. Objetos habituales
+El sistema detecta formularios de inventario desactualizados. Si un inventario se modifica desde otra sesión o pestaña después de abrir un formulario de edición, se rechaza el guardado obsoleto para evitar sobrescribir los cambios posteriores.
 
-El sistema permite configurar los objetos que normalmente corresponden a determinados tipos de lugar.
+### Importación y exportación Excel
 
-Por ejemplo, una oficina puede requerir ciertos elementos habituales, mientras que un comedor puede necesitar otros.
+El módulo de carga masiva admite archivos en el formato normalizado de importación y archivos con la estructura de exportación generada por PVSA.
 
-La configuración permite seleccionar objetos, establecer su importancia y definir su orden.
+La exportación distribuye la información por sector y ubicación e incluye los datos de la estructura y de los inventarios: categoría, objeto, tipo, cantidad, estado, detalle, fecha, marca, material, fallas, pendientes, mínimo e importancia. También contempla las ubicaciones y los lugares sin inventarios.
 
-Esto facilita el registro y la revisión de inventarios según las características de cada espacio.
+La importación permite crear estructuras, catálogos e inventarios, además de actualizar registros existentes. El archivo se valida antes de aplicar los cambios y se presenta una previsualización para su revisión. La cancelación de una previsualización no modifica los inventarios.
 
-## 2.5. Históricos y trazabilidad
+Durante la carga se comprueban los encabezados, campos obligatorios, cantidades, relaciones y duplicados. Se reutilizan las entidades existentes cuando se identifican inequívocamente. La resolución de variantes distingue los atributos vacíos de los textos literales `Sin marca` y `Sin material`, manteniendo la compatibilidad con los registros existentes.
 
-PVSA conserva antecedentes de modificaciones relevantes realizadas en los inventarios.
+Las filas idénticas repetidas se contabilizan una sola vez. Las filas contradictorias o con destinos ambiguos se rechazan. La normalización de nombres evita generar estructuras duplicadas por diferencias de mayúsculas, espacios o representación Unicode.
 
-Los históricos permiten consultar información anterior y revisar la evolución de determinados registros.
+La confirmación de una importación distingue entre inventarios creados, actualizados y sin cambios. Una modificación efectiva conserva el identificador del inventario y genera el histórico correspondiente. Los registros sin cambios no requieren un nuevo guardado ni generan históricos adicionales.
 
-También se conserva la trazabilidad correspondiente cuando se realizan traslados de inventarios.
+Si la información cambia después de preparar la previsualización, la confirmación obsoleta se rechaza. También se impide confirmar dos veces la misma previsualización.
 
-Para proteger la información histórica, el sistema impide la eliminación ordinaria de inventarios con históricos asociados.
+### Estado general
 
-El acceso a estos antecedentes depende de los permisos del usuario y de los lugares autorizados.
+La sección Estado general (Resumen general) presenta indicadores, gráficos y tablas sobre la información registrada en PVSA. Incluye la clasificación de sectores y ubicaciones por estado, la distribución de lugares por tipo, las ubicaciones con mayor cantidad de unidades con fallas y los objetos que requieren atención.
 
-## 2.6. Áreas propias y áreas comunes
+Los recuentos de lugares físicos incluyen los espacios sin inventario. Los indicadores de inventario se calculan sobre los registros correspondientes a los filtros aplicados.
 
-PVSA diferencia los lugares asignados a departamentos de los espacios compartidos.
+La sección dispone de filtros por sector, ubicación, piso, tipo de lugar, categoría, objeto, variante, condición, marca y material. También permite ordenar los resultados, seleccionar las secciones visibles y restablecer los filtros.
 
-### Áreas propias
+Los gráficos incorporan información contextual al interactuar con sus segmentos, identificando los sectores o ubicaciones correspondientes y sus porcentajes. Los datos decimales se presentan de forma consistente con el formato en español de Chile.
 
-Son los espacios asignados a una jefatura determinada.
+### Áreas propias y áreas comunes
 
-Por ejemplo, la jefatura de Informática podría tener asignadas las oficinas y salas utilizadas por su equipo.
+Los lugares pueden asignarse a una jefatura o clasificarse como áreas comunes. La asignación permite que una jefatura gestione los inventarios de sus propios espacios y consulte sus históricos dentro de los permisos establecidos.
 
-Esa jefatura puede administrar los inventarios correspondientes dentro de sus permisos.
+Las áreas comunes se utilizan para espacios compartidos, como baños, vestidores o comedores. Las jefaturas autorizadas pueden consultarlas y reportar incidencias, sin que ello implique permisos de edición sobre sus inventarios ni acceso a los lugares de otros departamentos.
 
-### Áreas comunes
+### Incidencias y códigos QR
 
-Son espacios compartidos por distintas personas o departamentos.
+Las incidencias se asocian a un lugar y permiten registrar una descripción, fotografías, estado y antecedentes de atención. El seguimiento contempla los estados Nuevo, En revisión y Resuelto, junto con las observaciones, fechas y usuario de atención correspondientes.
 
-Por ejemplo:
+Cada lugar puede disponer de un código QR descargable. Su configuración admite acceso público, privado o deshabilitado:
 
-- Baños.
-- Comedores.
-- Vestidores.
+- Público: permite enviar un reporte de incidencia sin iniciar sesión.
+- Privado: requiere autenticación y permisos sobre el recurso solicitado.
+- Deshabilitado: impide el acceso mediante el enlace QR hasta que se habilite nuevamente.
 
-Los usuarios con los permisos correspondientes pueden consultar o reportar incidencias en las áreas comunes autorizadas.
+La clasificación del lugar como área común interviene en la configuración inicial de visibilidad. El personal administrativo autorizado puede modificarla posteriormente sin alterar la clasificación del lugar.
 
-Las áreas comunes no se convierten automáticamente en lugares propios de una jefatura.
+El acceso público mediante QR no equivale a una cuenta del sistema ni concede acceso a inventarios, históricos o fotografías privadas.
 
-## 2.7. Códigos QR y reportes de incidencias
+Los enlaces QR deben generarse utilizando una dirección accesible desde los dispositivos que los escanearán. Una dirección local como `127.0.0.1` solo es válida en el equipo que ejecuta el servidor.
 
-PVSA permite asociar un código QR a los lugares.
+## Usuarios y permisos
 
-Los códigos pueden configurarse como públicos, privados o desactivados.
+El sistema contempla tres perfiles internos. El uso de jefaturas es opcional y depende de cómo se distribuyan las responsabilidades dentro de la organización.
 
-### QR público
+### Administrador técnico del sistema
 
-Permite que una persona informe una incidencia sin iniciar sesión.
+Corresponde a una cuenta Django con privilegios de superusuario (`is_superuser=True`). Tiene acceso completo a las funciones de PVSA, la administración de cuentas, grupos, permisos, jefaturas, asignaciones y Django Admin. Su función incluye la configuración y el soporte técnico del sistema.
 
-Por ejemplo:
+### Encargado de habitabilidad
 
-1. Un trabajador detecta un lavamanos dañado.
-2. Escanea el QR del baño.
-3. Accede al formulario público.
-4. Describe el problema.
-5. Adjunta una fotografía, si corresponde.
-6. Envía el reporte.
+Es el perfil operativo principal de PVSA. Administra las estructuras, catálogos, habituales, inventarios, históricos, cargas Excel, incidencias, códigos QR y el Estado general.
 
-La incidencia queda registrada para su gestión dentro de PVSA.
+No puede administrar usuarios, grupos, permisos, jefaturas ni asignaciones de otros usuarios, ni acceder a Django Admin. En la implementación corresponde al grupo Django `Administrador`.
 
-La persona que utiliza el QR público **no necesita una cuenta ni pertenece a un perfil interno del sistema**.
+### Jefe de departamento
 
-### QR privado
+Corresponde al grupo Django `Jefe de departamento`. Puede consultar y actualizar los inventarios de sus lugares asignados de acuerdo con los permisos disponibles, consultar sus históricos en modo de solo lectura y utilizar las funciones autorizadas de incidencias y áreas comunes.
 
-Requiere autenticación y permisos para acceder a las funciones correspondientes.
+No tiene acceso global a los catálogos administrativos, a los inventarios de otros departamentos ni a la administración de cuentas. Una jefatura sin lugares asignados no obtiene acceso a inventarios privados por conocer su dirección o identificador.
 
-### Configuración de visibilidad
+### Acceso público
 
-La clasificación de un lugar como área común determina inicialmente la visibilidad del QR.
+Los visitantes sin autenticación pueden reportar incidencias únicamente mediante los QR públicos habilitados. No constituyen un grupo de usuarios de Django.
 
-Posteriormente, el personal administrativo autorizado puede cambiar su visibilidad sin modificar la clasificación física del lugar.
-
-Las fotografías privadas se protegen mediante controles de acceso.
-
-## 2.8. Gestión de incidencias
-
-Las incidencias permiten registrar y realizar seguimiento de problemas asociados a los lugares.
-
-Un reporte puede contener:
-
-- Lugar afectado.
-- Descripción del problema.
-- Fotografía.
-- Estado.
-- Información de seguimiento.
-
-El personal autorizado puede consultar y gestionar las incidencias recibidas.
-
-## 2.9. Excel como herramienta complementaria
-
-PVSA incorpora funciones de importación y exportación de información mediante Excel.
-
-Esto permite facilitar la transición desde las planillas utilizadas anteriormente y realizar operaciones de carga masiva cuando corresponda.
-
-La importación contempla validaciones y previsualización antes de confirmar los cambios.
-
-**Excel funciona como una herramienta complementaria; PVSA es el sistema central de gestión.**
-
-## 2.10. Resumen general y análisis visual
-
-PVSA dispone de una sección denominada **Resumen general**, destinada a facilitar la interpretación del estado de habitabilidad.
-
-Esta sección combina indicadores, gráficos, tablas y filtros.
-
-### Estado de sectores
-
-Permite visualizar cuántos sectores se encuentran:
-
-- Operativos.
-- Requieren atención.
-- Críticos.
-
-### Estado de ubicaciones
-
-Presenta una clasificación equivalente para las ubicaciones registradas.
-
-### Cantidad de lugares por tipo
-
-Muestra cuántos espacios físicos existen según su tipo, por ejemplo:
-
-- Baños.
-- Comedores.
-- Vestidores.
-- Oficinas.
-- Otros tipos registrados.
-
-Los indicadores se calculan utilizando lugares físicos reales, **incluidos aquellos que todavía no tienen inventario**.
-
-### Ubicaciones prioritarias
-
-Permite identificar las ubicaciones que presentan una mayor cantidad de unidades con fallas.
-
-Esto facilita reconocer dónde se concentra la necesidad de atención.
-
-### Tablas de análisis
-
-Se conservan las tablas de:
-
-- Estado por sector.
-- Estado por ubicación.
-- Objetos que requieren atención.
-
-### Filtros
-
-El Resumen general incluye filtros por:
-
-- Sector.
-- Ubicación.
-- Piso.
-- Tipo de lugar.
-- Categoría.
-- Objeto.
-- Variante.
-- Condición.
-- Marca.
-- Material.
-
-También incorpora opciones de ordenamiento, selección de secciones visibles y restablecimiento.
-
-Los recuentos de lugares físicos utilizan los filtros estructurales correspondientes, mientras que el análisis de inventarios mantiene sus propios criterios.
-
-El objetivo del dashboard es que **el encargado de habitabilidad pueda comprender rápidamente el estado de las instalaciones y reconocer qué necesita atención**.
-
-## 2.11. Funcionamiento general de PVSA
-
-```text
-Encargado de habitabilidad
-          │
-          ▼
-Organiza sectores, ubicaciones,
-pisos y lugares
-          │
-          ▼
-Registra y administra
-los inventarios
-          │
-          ▼
-Consulta cantidades,
-estados e históricos
-          │
-          ├──────────────────────────┐
-          │                          │
-          ▼                          ▼
-Jefaturas opcionales          Reportes mediante QR
-gestionan sus espacios        y gestión de incidencias
-          │                          │
-          └────────────┬─────────────┘
-                       │
-                       ▼
-             Resumen general
-          indicadores y gráficos
-                       │
-                       ▼
-          Seguimiento y gestión
-              de habitabilidad
-```
-
-La finalidad es mantener una administración organizada y facilitar que las personas responsables dispongan de información actualizada para realizar su trabajo.
-
----
-
-# 3. Usuarios y responsabilidades
-
-PVSA contempla **tres perfiles internos**, uno de ellos opcional, y un mecanismo de acceso público sin autenticación.
-
-## 3.1. Administrador técnico del sistema
-
-Es la persona responsable de la administración informática de PVSA.
-
-Dispone de acceso completo para:
-
-- Utilizar todas las funciones del sistema.
-- Crear y administrar usuarios.
-- Gestionar perfiles y permisos.
-- Crear y administrar jefaturas.
-- Asignar lugares.
-- Realizar intervenciones técnicas.
-- Acceder a Django Admin.
-
-Su función principal es mantener la capacidad de administración completa y prestar soporte cuando sea necesario.
-
-**Identificación técnica:** cuenta Django con privilegios de superusuario (`is_superuser=True`).
-
-## 3.2. Encargado de habitabilidad
-
-Es **el usuario principal para quien se desarrolló PVSA**.
-
-Su trabajo consiste en mantener organizada y actualizada la información de habitabilidad de las instalaciones portuarias.
-
-Puede utilizar todas las funcionalidades operativas disponibles dentro de PVSA, incluyendo:
-
-- Gestión de sectores, ubicaciones, pisos y lugares.
-- Administración de categorías y objetos.
-- Configuración de objetos habituales.
-- Gestión de inventarios.
-- Consultas e históricos.
-- Importación y exportación Excel.
-- Configuración operativa de QR.
-- Gestión de incidencias.
-- Consulta del Resumen general y sus indicadores.
-
-No tiene autorización para:
-
-- Crear o administrar cuentas de usuario.
-- Gestionar perfiles o permisos.
-- Administrar jefaturas y asignaciones de otros usuarios.
-- Acceder a Django Admin.
-- Realizar funciones técnicas reservadas al administrador del sistema.
-
-**Identificación técnica:** grupo Django `Administrador`.
-
-El nombre funcional de este perfil es **Encargado de habitabilidad**.
-
-## 3.3. Jefe de departamento — opcional
-
-Este perfil permite distribuir responsabilidades entre distintas jefaturas, si la organización decide utilizarlo.
-
-Por ejemplo:
-
-- Jefatura de Informática.
-- Jefatura de Recursos Humanos.
-- Otras jefaturas.
-
-Cada jefe puede tener espacios específicos asignados.
-
-Dentro de sus permisos, puede gestionar los inventarios de esos lugares y consultar los históricos autorizados.
-
-También puede consultar y reportar incidencias en las áreas comunes permitidas.
-
-No tiene acceso global a los inventarios de otros departamentos ni a la administración de usuarios.
-
-**Identificación técnica:** grupo Django `Jefe de departamento`.
-
-**El uso de jefaturas no es obligatorio.** PVSA puede funcionar con el encargado de habitabilidad administrando directamente toda la operación.
-
-## 3.4. Visitante anónimo — acceso público
-
-Corresponde a cualquier persona que utiliza una función pública de PVSA sin iniciar sesión.
-
-Por ejemplo, un trabajador que escanea un QR público para reportar una incidencia.
-
-El visitante anónimo:
-
-- No necesita una cuenta.
-- No utiliza contraseña.
-- Puede acceder al formulario público habilitado.
-- Puede reportar una incidencia y adjuntar una fotografía cuando corresponda.
-- No puede administrar inventarios.
-- No puede consultar información privada.
-- No puede acceder a Django Admin.
-
-**No es un perfil interno registrado en Django.** Es una modalidad de acceso público controlado.
-
-## 3.5. Resumen de permisos
-
-| Funcionalidad | Administrador técnico | Encargado de habitabilidad | Jefe de departamento | Visitante anónimo |
-|---|---|---|---|---|
-| Gestión general de inventarios | Completa | Completa | Solo lugares propios | No |
-| Sectores, ubicaciones y lugares | Completa | Completa | Según permisos asignados | No |
-| Objetos habituales | Completa | Completa | Sin administración global | No |
-| Históricos | Global | Global | Autorizados | No |
-| Incidencias | Completa | Gestión operativa | Según permisos | Reporte mediante QR público |
-| Configuración QR | Completa | Operativa completa | Según permisos | No |
-| Excel y resumen | Completa | Completa | Según funciones autorizadas | No |
-| Administración de usuarios | Sí | No | No | No |
-| Administración de jefaturas | Sí | No | No | No |
+| Función | Administrador técnico | Encargado de habitabilidad | Jefe de departamento | Visitante |
+| --- | --- | --- | --- | --- |
+| Estructuras y catálogos | Completa | Completa | Consulta según permisos | No |
+| Inventarios | Completa | Completa | Lugares asignados | No |
+| Configuración de habituales | Sí | Sí | Sin administración global | No |
+| Consulta de históricos | Global | Global | Lugares autorizados | No |
+| Edición y eliminación administrativa de históricos | Según restricciones | Según restricciones | No | No |
+| Excel y Estado general | Sí | Sí | Según funciones autorizadas | No |
+| Incidencias | Completa | Completa | Según permisos | Reporte QR público |
+| Configuración QR | Completa | Completa | Según permisos | No |
+| Usuarios, jefaturas y asignaciones | Sí | No | No | No |
 | Django Admin | Sí | No | No | No |
 
-Los permisos se verifican en el servidor y están sujetos a las validaciones de integridad del sistema.
+Las restricciones se aplican en el servidor, independientemente de que los botones o enlaces estén visibles en la interfaz.
 
----
+## Organización del código
 
-# 4. Organización del proyecto
-
-PVSA utiliza una estructura modular basada en Django.
+El proyecto utiliza la estructura de Django y separa la implementación por responsabilidades. La lógica de inventarios, estructuras, Excel y otras operaciones se concentra en servicios, mientras que los formularios y modelos mantienen sus respectivas validaciones.
 
 ```text
-p_-main/
+.
 ├── README.md
 ├── requirements.txt
 └── pvsa_p/
     ├── manage.py
-    ├── mysite/
+    ├── mysite/                  # Configuración del proyecto y rutas principales
     └── p_w_pvsa/
-        ├── administracion/
-        ├── formularios/
-        ├── modelos/
-        ├── servicios/
-        ├── vistas/
-        ├── migrations/
-        ├── templates/
-        └── static/
+        ├── administracion/      # Configuración de Django Admin
+        ├── formularios/         # Formularios y validación de entradas
+        ├── modelos/             # Modelos, relaciones y restricciones
+        ├── servicios/           # Lógica de negocio y operaciones
+        ├── vistas/              # Solicitudes HTTP y respuestas
+        ├── migrations/          # Migraciones de Django
+        ├── templates/           # Plantillas HTML y componentes reutilizables
+        ├── static/              # CSS y módulos JavaScript
+        ├── normalizacion.py     # Normalización de nombres
+        ├── validaciones.py      # Validaciones compartidas
+        ├── tests.py             # Pruebas automatizadas
+        └── tests_secundarios.py  # Pruebas complementarias
 ```
 
-| Componente | Función |
-|---|---|
-| `manage.py` | Administración y ejecución de Django. |
-| `mysite` | Configuración principal del proyecto. |
-| `modelos` | Entidades y relaciones de datos. |
-| `vistas` | Procesamiento de solicitudes y respuestas. |
-| `formularios` | Entrada y validación de información. |
-| `servicios` | Reglas y operaciones del sistema. |
-| `administracion` | Configuración administrativa de Django. |
-| `templates` | Interfaz HTML. |
-| `static` | Archivos CSS y JavaScript. |
-| `migrations` | Evolución de la estructura de la base de datos. |
+La modularización incluye los formularios de cantidades, la configuración de habituales, la previsualización Excel y los estados de validación de formularios en JavaScript. Los nombres de los módulos internos se mantienen por compatibilidad con las referencias existentes.
 
-Los nombres internos de los módulos corresponden a la implementación y no deben modificarse sin revisar sus referencias.
+## Seguridad y conservación de datos
 
----
+PVSA utiliza autenticación de Django, controles de acceso por perfil y asignación, protección CSRF y protección frente a intentos reiterados de inicio de sesión mediante django-axes.
 
-# 5. Seguridad y conservación de información
+El cierre de sesión requiere una solicitud POST válida con protección CSRF. Las solicitudes GET a `/logout/` se rechazan con HTTP 405 y mantienen la sesión activa. Las solicitudes POST sin un token CSRF válido se rechazan con HTTP 403. Los accesos denegados y recursos inexistentes cuentan con páginas controladas en español (403 y 404), sin exposición de información de depuración en la configuración normal.
 
-PVSA incorpora controles de seguridad orientados a proteger los registros y restringir las funciones según las responsabilidades de cada usuario.
+Las fotografías privadas se entregan mediante vistas que verifican la autenticación y los permisos correspondientes. No deben publicarse directamente como archivos estáticos ni mediante una ruta abierta de almacenamiento.
 
-Entre los controles se encuentran:
+La protección de la integridad incluye validación de relaciones e identificadores, control de duplicados, conservación de la identidad histórica y detección de actualizaciones obsoletas.
 
-- Autenticación.
-- Restricciones por perfil.
-- Validación de lugares asignados.
-- Protección contra intentos reiterados de inicio de sesión mediante `django-axes`.
-- Comprobaciones de permisos en el servidor.
-- Protección de fotografías privadas.
-- Validación de formularios.
-- Conservación de históricos.
-- Controles de integridad sobre inventarios.
-- Validación de acceso mediante códigos QR.
+La base de datos, los archivos privados, las claves de configuración, las credenciales y los archivos de respaldo no forman parte de los datos que deben publicarse en el repositorio. La recuperación de una instalación debe contemplar conjuntamente la base de datos, el almacenamiento de fotografías y una versión compatible del código.
 
-## 5.1. Base de datos
+## Comprobaciones técnicas
 
-En el entorno de desarrollo, PVSA utiliza SQLite.
-
-Los datos operativos no deben publicarse en el repositorio de código.
-
-La empresa deberá establecer una política de respaldo y recuperación acorde con su infraestructura.
-
-## 5.2. Fotografías privadas
-
-Las fotografías asociadas a incidencias deben conservarse en almacenamiento privado y entregarse exclusivamente a través de funciones autorizadas.
-
-No deben exponerse como archivos públicos accesibles directamente desde el servidor web.
-
-## 5.3. Históricos
-
-Los registros históricos deben conservarse para garantizar la trazabilidad de los inventarios.
-
-Las operaciones de eliminación y modificación están sujetas a las restricciones de integridad existentes.
-
-## 5.4. Respaldos
-
-Para recuperar una instalación correctamente es necesario conservar de manera coherente:
-
-- Base de datos.
-- Fotografías privadas.
-- Configuración y claves necesarias.
-- Versión compatible del código.
-
-El respaldo definitivo del desarrollo se mantiene separado del repositorio GitHub.
-
-La recuperación de datos existentes debe realizarse con procedimientos controlados y respaldos verificados.
-
----
-
-# 6. Instalación en la infraestructura de la empresa
-
-El desarrollo de PVSA se ha comprobado funcionalmente en un entorno local.
-
-Su instalación definitiva corresponde al personal técnico de la empresa.
-
-El administrador responsable deberá configurar, según la infraestructura disponible:
-
-- Servidor de aplicación compatible con Django.
-- Dominio o dirección de acceso.
-- HTTPS.
-- Configuración segura de Django.
-- Variables de entorno y secretos.
-- Base de datos y almacenamiento persistente.
-- Archivos estáticos.
-- Almacenamiento privado de fotografías.
-- Permisos de acceso.
-- Respaldos y recuperación.
-- Monitoreo y registros.
-- Correo SMTP, si se requieren funciones que dependen de ese servicio.
-
-La configuración de seguridad inicial, las migraciones y las cuentas administrativas deben prepararse según se trate de una instalación nueva o de una restauración.
-
-La empresa debe realizar las comprobaciones correspondientes antes de habilitar el acceso a sus usuarios.
-
-**El servidor `runserver` de Django no está destinado a producción.**
-
-El proyecto entrega las funcionalidades de la aplicación; la infraestructura definitiva, su mantenimiento y su seguridad operacional corresponden a la organización que la implemente.
-
----
-
-# 7. Problemas frecuentes
-
-## Python no reconoce el comando
-
-Comprobar:
+Los siguientes comandos se ejecutan desde `pvsa_p` con las dependencias instaladas:
 
 ```powershell
-py --version
+.\.venv\Scripts\python.exe -m pip check
+.\.venv\Scripts\python.exe manage.py check
+.\.venv\Scripts\python.exe manage.py showmigrations
+.\.venv\Scripts\python.exe manage.py makemigrations --check --dry-run
 ```
 
-Verificar que Python esté correctamente disponible en el equipo.
-
-## Faltan dependencias
-
-Instalar nuevamente las dependencias mediante una de las alternativas de la sección 1.2.
-
-Para comprobar conflictos:
+Para ejecutar las pruebas automatizadas en un entorno de pruebas autorizado:
 
 ```powershell
-py -m pip check
+.\.venv\Scripts\python.exe manage.py test p_w_pvsa
 ```
 
-## No se encuentra manage.py
+Django utiliza una base de datos de pruebas para la ejecución de la suite. Este procedimiento no debe realizarse configurando la base de datos operativa como destino de las pruebas ni utilizarse para alterar información real.
 
-Comprobar que la terminal esté ubicada en la carpeta correcta:
 
-```powershell
-cd pvsa_p
-```
+## Estado de validación
 
-Después ejecutar:
+Última revisión funcional: 2 de diciembre de 2026.
 
-```powershell
-py manage.py runserver
-```
+La versión actual fue revisada mediante comprobaciones técnicas, solicitudes HTTP y recorridos reales en el navegador, utilizando registros sintéticos para las operaciones de escritura. Se verificaron, entre otros, los siguientes aspectos:
 
-## Aparece un error de configuración de Django
+- Creación y edición de los ocho tipos de entidades de estructura y catálogo, validación de campos, selectores dependientes, nombres equivalentes y relaciones inválidas.
+- Registro completo con varios inventarios, habituales de distintas importancias, objetos manuales y eliminación de filas antes de guardar.
+- Altas y actualizaciones de inventarios, conservación de campos tras errores y rechazo de ediciones desactualizadas.
+- Operatividad del 0 % al 100 %, valores próximos a los límites del 50 % y 80 %, ponderación por importancia y lugares sin inventario.
+- Exportación, importación, actualización masiva, reimportación sin cambios, rechazo de archivos inválidos, contadores de resultados, conservación de históricos y confirmaciones obsoletas o repetidas.
+- Previsualización de una exportación completa de 13 hojas y 61 filas. En una comprobación posterior se conciliaron 65 inventarios y 24 lugares con los datos visibles en la aplicación, sin confirmar modificaciones sobre los registros operacionales.
+- Seguimiento de incidencias, acceso a fotografías privadas, configuración de QR, descarga, decodificación y consulta de sus enlaces.
+- Permisos de los tres perfiles internos, accesos a lugares asignados y no asignados, protección de históricos frente a escrituras de jefaturas, CSRF y cierre de sesión.
+- Comprobaciones responsive en anchuras de 320, 390, 768, 1024, 1280 y 1920 píxeles, incluyendo mediciones de desbordamiento e interacciones representativas con menús, formularios, filtros y gráficos.
 
-La instalación puede necesitar variables de entorno, migraciones o configuración inicial.
+En las últimas comprobaciones técnicas se verificó la integridad de SQLite, sus claves foráneas y la ausencia de migraciones pendientes. El esquema aplicado se mantiene hasta la migración `0020`.
 
-Estas operaciones deben revisarse según las instrucciones del administrador técnico y el entorno utilizado.
+Las últimas correcciones funcionales, centradas en la normalización de ubicaciones, la compatibilidad de variantes y los resultados de las importaciones Excel, se incorporaron a la rama `main`.
 
-## El puerto 8000 está ocupado
+La validación local se considera satisfactoria en los recorridos ejecutados, sin defectos funcionales importantes conocidos pendientes de corrección. La suite actual contiene 113 métodos de prueba identificados; no se ejecutó completa sobre esta última versión. Quedan fuera de la validación realizada la navegación real entre páginas de históricos con más de 50 registros, el escaneo físico de QR desde un teléfono y una matriz exhaustiva de navegadores, resoluciones y combinaciones de formularios.
 
-Comprobar si existe otro proceso utilizando ese puerto.
+## Despliegue en producción
 
-No finalizar procesos desconocidos sin identificar su función.
+La instalación definitiva requiere adaptar el proyecto a la infraestructura de la organización. Antes de habilitar el sistema para sus usuarios, el responsable técnico debe configurar y comprobar:
 
-## Los acentos o la letra ñ se muestran incorrectamente
+- Servidor de aplicación y servidor web adecuados para Django.
+- Dominio o dirección de acceso, HTTPS y configuración de los enlaces QR.
+- Variables de entorno, clave secreta, hosts permitidos y orígenes CSRF.
+- Desactivación de la depuración, cookies seguras y demás controles de seguridad según el entorno.
+- Base de datos y almacenamiento persistente, archivos estáticos y fotografías privadas.
+- Cuentas definitivas, permisos y asignaciones. Las cuentas y registros sintéticos de validación no deben confundirse con datos operacionales.
+- Política de respaldos, recuperación, registros de aplicación y monitorización.
+- Correo SMTP cuando se utilicen funciones que dependan de ese servicio.
 
-Guardar los archivos de texto y documentación con codificación **UTF-8**.
+La revisión de producción puede iniciarse con `manage.py check --deploy`, ejecutado con la configuración del entorno correspondiente. Este comando no sustituye las pruebas de aceptación ni de seguridad en la infraestructura definitiva.
 
----
-
-# 8. Validación y estado de entrega
-
-El desarrollo de PVSA ha pasado por comprobaciones funcionales y técnicas relacionadas con:
-
-- Organización de sectores, ubicaciones, pisos y lugares.
-- Inventarios y catálogos.
-- Objetos habituales.
-- Históricos y traslados.
-- Autenticación y permisos.
-- Incidencias.
-- Fotografías privadas.
-- Códigos QR públicos y privados.
-- Importación y exportación Excel.
-- Resumen general.
-- Gráficos e indicadores.
-- Filtros dependientes.
-- Lugares con y sin inventario.
-- Integridad de la base de datos.
-
-La última mejora incorporada corresponde al **dashboard visual del Resumen general**, que permite analizar el estado de sectores, ubicaciones, tipos de lugar y prioridades de atención.
-
-Los filtros estructurales fueron comprobados también con espacios que no contienen inventario.
-
-Las pruebas automatizadas y las comprobaciones en navegador realizadas durante el desarrollo finalizaron sin defectos técnicos pendientes conocidos en el alcance verificado.
-
-La validación local no reemplaza las pruebas de instalación, aceptación y seguridad que correspondan a los servidores definitivos de la empresa.
-
-## Repositorio
-
-**GitHub:** https://github.com/matiascayunao/p_-main
-
-**Rama principal:** `main`
-
-La rama principal contiene el código fuente destinado a la entrega una vez publicados los cambios finales.
-
----
-
-**PVSA — Sistema de Gestión de Habitabilidad e Inventarios**
-
-Documentación de instalación, funcionamiento, perfiles, seguridad y entrega técnica.
-
-**Noviembre de 2026.**
+El repositorio mantiene el código de la aplicación en la rama `main`. La configuración específica de cada instalación y los datos operativos deben gestionarse fuera del código versionado.
